@@ -23,6 +23,7 @@ const PERMISSIVE_PATTERNS = [
   /\bPython-2\.0\b/i,
   /\bMPL-2\.0\b/i,
   /\bCC-BY-4\.0\b/i,
+  /\bOFL-1\.1\b/i,
 ];
 
 function extractLicenseString(pkg) {
