@@ -132,8 +132,11 @@ main (始终可构建、CI 全绿、仅通过 PR 合并，受保护分支)
 ## 5. 当前进度提示
 
 - **当前所在分支**：`dev-v0.0.1`
-- **已完成**：
+- **已完成（待 PR Review 与手工验收）**：
   - [x] [requirements.md](./requirements.md)（需求规格与画布预设锁定）
   - [x] [tech-stack-and-architecture.md](./tech-stack-and-architecture.md)（技术调研与 ADR-001 ~ ADR-008 锁定）
-  - [x] `development-and-roadmap.md`（本文档，待评审确认）
-- **下一步（完成 `v0.0.1` 里程碑）**：初始化工程目录骨架、核心 Schema/IR 类型定义、Vitest 校验单测与 GitHub Actions CI 配置，验收通过后发起 PR 合并至 `main` 并发布 `v0.0.1` Pre-release。
+  - [x] `development-and-roadmap.md`（开发方式、开源合规与里程碑计划）
+  - [x] 工程骨架（`packages/core` + `apps/web`）、核心 Schema / IR / CanvasPreset 与校验器
+  - [x] 单元测试与覆盖率检查、CLI 校验脚本、纯静态 Web 校验台
+  - [x] Apache 2.0 治理文件、许可证合规审计脚本与 GitHub Actions CI / Release 工作流
+- **下一步**：完成人工 Review、CLI/Web 手工验证并确认 GitHub Actions CI 全绿后，创建 PR 合并至 `main` 并发布 `v0.0.1` Pre-release。
