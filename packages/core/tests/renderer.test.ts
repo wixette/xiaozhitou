@@ -3,8 +3,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   type DocumentRenderIR,
-  type PageRenderIR,
   exportDocumentToBlobs,
+  type PageRenderIR,
   renderPageToCanvas,
 } from '../src/index.js';
 

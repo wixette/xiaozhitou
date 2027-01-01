@@ -2,13 +2,13 @@
 
 import { describe, expect, it } from 'vitest';
 import {
-  MeasurerHorizontalBreaker,
-  MockFontMeasurer,
-  SAMPLE_EDITORIAL_HORIZONTAL,
-  SAMPLE_NOTEBOOK_RULED,
   formatPageNumber,
   layoutDocument,
+  MeasurerHorizontalBreaker,
+  MockFontMeasurer,
   paginateParagraphs,
+  SAMPLE_EDITORIAL_HORIZONTAL,
+  SAMPLE_NOTEBOOK_RULED,
 } from '../src/index.js';
 
 describe('Stage 3 Horizontal Layouter & Deterministic Paginator', () => {

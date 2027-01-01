@@ -2,14 +2,14 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import {
-  CURATED_FONTS,
   CanvasFontMeasurer,
-  SAMPLE_EDITORIAL_HORIZONTAL,
+  CURATED_FONTS,
   collectTemplateFontRequests,
   ensureFontsLoaded,
   extractUniqueChars,
   formatCssFont,
   resolveFontMetadata,
+  SAMPLE_EDITORIAL_HORIZONTAL,
 } from '../src/index.js';
 
 describe('Stage 2 Font Registry, Loader & CanvasFontMeasurer', () => {

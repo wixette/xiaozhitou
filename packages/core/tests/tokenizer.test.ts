@@ -17,7 +17,7 @@ describe('Stage 1 Tokenizer (Intl.Segmenter)', () => {
   });
 
   it('classifies CJK chars, open/close/connect punctuation and intact Latin words', () => {
-    const tokens = tokenizeText('《小纸头》v0.0.2——don\'t break, 请看……OK!');
+    const tokens = tokenizeText("《小纸头》v0.0.2——don't break, 请看……OK!");
     expect(tokens.map((t) => [t.kind, t.text])).toEqual([
       ['cjk-punct-open', '《'],
       ['cjk-char', '小'],
