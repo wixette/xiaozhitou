@@ -47,5 +47,11 @@ jobs:
       - name: Build Core & Static Web
         run: pnpm build
 
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Smoke E2E (Pretext Layout & Canvas PNG Export)
+        run: pnpm test:e2e
+
       - name: License Compliance Audit
         run: pnpm check:licenses

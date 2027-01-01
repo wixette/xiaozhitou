@@ -28,6 +28,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
       - name: Run full verification gate
         run: |
           pnpm typecheck
@@ -35,6 +38,7 @@ jobs:
           pnpm test:coverage
           pnpm verify:schema
           pnpm build
+          pnpm test:e2e
           pnpm check:licenses
 
       - name: Package static web bundle
