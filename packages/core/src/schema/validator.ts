@@ -171,7 +171,7 @@ function validateForegroundImage(
   img: unknown,
   path: string,
   bodyLayout: BodyLayoutConfig,
-  bodyBounds: Rect,
+  bodyBounds: Rect | undefined,
   canvasWidth: number,
   canvasHeight: number,
   errors: ValidationIssue[],
@@ -269,7 +269,7 @@ function validateForegroundImage(
         code: 'MISSING_WRAP_SIDE',
         message: 'Horizontal wrap images must specify wrapSide ("left" or "right") (ADR-004).',
       });
-    } else if (rectValid) {
+    } else if (rectValid && bodyBounds) {
       const rect = img.renderRect as Rect;
       const leftGap = rect.x - bodyBounds.x;
       const rightGap = bodyBounds.x + bodyBounds.width - (rect.x + rect.width);
@@ -452,14 +452,15 @@ function validateAspectLayout(
       code: 'INVALID_FOREGROUND_IMAGES',
       message: 'foregroundImages must be an array.',
     });
-  } else if (bodyBoundsValid) {
+  } else {
     const seenIds = new Set<string>();
+    const validBounds = bodyBoundsValid ? (layout.bodyBounds as Rect) : undefined;
     layout.foregroundImages.forEach((img, index) => {
       validateForegroundImage(
         img,
         `${path}.foregroundImages[${index}]`,
         bodyLayout,
-        layout.bodyBounds as Rect,
+        validBounds,
         canvasWidth,
         canvasHeight,
         errors,
