@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.2] - 2027-01-01
+
+### Added
+- **Stage 1 Tokenizer**: Native `Intl.Segmenter` CJK/Latin segmentation (`tokenizeText`, `splitIntoScriptRuns`, `splitIntoParagraphs`), punctuation classification (open/close/connect), and blank-line stanza tracking.
+- **Stage 2 Curated WebFont Pipeline**: Bundled 4 SIL OFL 1.1 WebFonts (`noto-serif-sc`, `lxgw-wenkai`, `lora`, `inter`) with `unicode-range` `.woff2` subsetting, `ensureFontsLoaded()` explicit Canvas font readiness guard, and cached `CanvasFontMeasurer`.
+- **Stage 3 Horizontal Layouter & Deterministic Paginator**: Integrated `@chenglou/pretext` (`@chenglou/pretext/rich-inline`) for browser horizontal mixed-font layout alongside deterministic `MeasurerHorizontalBreaker` for Node tests; implemented all 3 forward pagination strategies (`greedy` with orphan/widow protection, `paragraph`, `stanza`) and 4 footer page number formats (`current`, `current-total`, `roman`, `chinese`).
+- **Stage 4 Canvas 2D Renderer & Exporter**: Implemented `renderPageToCanvas` (backgrounds, all 4 vector `PaperPatternSpec` kinds with `even-odd` foreground image clipping, fitted images with `borderRadius`, CJK-safe double-width round stroke text) and serial single-canvas `exportDocumentToBlobs` (`2×` standard & `3×` HD PNG/JPEG/WebP).
+- **Interactive MVP Web Studio & Smoke E2E**: Upgraded `apps/web` into a live multi-card typography preview & PNG export studio (preserving the Schema validator tab) and added Playwright Chromium E2E smoke tests in CI.
+
 ## [0.0.1] - 2027-01-01
 
 ### Added
