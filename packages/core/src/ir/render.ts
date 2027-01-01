@@ -1,11 +1,26 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import type { AspectRatioId } from '../presets/canvas.js';
-import type { BackgroundSpec, Rect, TextStrokeStyle } from '../schema/template.js';
+import type {
+  BackgroundSpec,
+  ImageFitMode,
+  ImagePosition,
+  PaperPatternKind,
+  Rect,
+  TextStrokeStyle,
+} from '../schema/template.js';
 
 export interface BackgroundCommand {
   readonly type: 'background';
   readonly spec: BackgroundSpec;
+}
+
+export interface PaperPatternCommand {
+  readonly type: 'paper-pattern';
+  readonly region: Rect;
+  /** Safe rects of non-overlay foreground images to clip out via Canvas even-odd clip */
+  readonly clipOutRects: readonly Rect[];
+  readonly pattern: PaperPatternKind;
 }
 
 export interface ImageDrawCommand {
@@ -13,6 +28,9 @@ export interface ImageDrawCommand {
   readonly id: string;
   readonly src: string;
   readonly rect: Rect;
+  readonly fit: ImageFitMode;
+  readonly objectPosition: ImagePosition;
+  readonly borderRadius?: number;
   readonly opacity: number;
   readonly zIndex: number;
 }
@@ -50,7 +68,7 @@ export interface TextRunCommand {
 }
 
 export type RenderCommand =
-  BackgroundCommand | ImageDrawCommand | GridLinesCommand | TextRunCommand;
+  BackgroundCommand | PaperPatternCommand | ImageDrawCommand | GridLinesCommand | TextRunCommand;
 
 export interface PageRenderIR {
   readonly pageIndex: number;

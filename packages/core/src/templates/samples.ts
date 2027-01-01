@@ -86,12 +86,15 @@ export const SAMPLE_EDITORIAL_HORIZONTAL: TemplateSchema = {
           source: { type: 'single', src: '/assets/samples/editorial-botanical.svg' },
           pageScope: 'first',
           renderRect: { x: 40, y: 152, width: 144, height: 180 },
+          fit: 'cover',
+          objectPosition: 'center',
+          borderRadius: 8,
           interaction: 'wrap',
           wrapSide: 'left',
+          margin: 14,
           obstacle: {
             type: 'rect',
             rect: { x: 40, y: 152, width: 144, height: 180 },
-            margin: 14,
           },
         },
       ],
@@ -119,13 +122,12 @@ export const SAMPLE_EDITORIAL_HORIZONTAL: TemplateSchema = {
           source: { type: 'single', src: '/assets/samples/editorial-botanical.svg' },
           pageScope: 'first',
           renderRect: { x: 40, y: 144, width: 136, height: 170 },
+          fit: 'cover',
+          objectPosition: 'center',
+          borderRadius: 8,
           interaction: 'wrap',
           wrapSide: 'left',
-          obstacle: {
-            type: 'rect',
-            rect: { x: 40, y: 144, width: 136, height: 170 },
-            margin: 14,
-          },
+          margin: 14,
         },
       ],
       footerHeight: 38,
@@ -239,6 +241,7 @@ export const SAMPLE_MANUSCRIPT_GRID: TemplateSchema = {
           source: { type: 'single', src: '/assets/samples/grid-stamp.svg' },
           pageScope: 'last',
           renderRect: { x: 405, y: 538, width: 90, height: 90 },
+          fit: 'contain',
           interaction: 'skip',
           gridCutout: { row: 10, col: 12, rowSpan: 3, colSpan: 3 },
         },
@@ -268,15 +271,15 @@ export const SAMPLE_MANUSCRIPT_GRID: TemplateSchema = {
 };
 
 /**
- * Sample 3: Traditional Chinese vertical poetry template with curved single-line title.
+ * Sample 3: Traditional Chinese vertical poetry template with curved title & subtle vertical ruled lines.
  */
 export const SAMPLE_VERTICAL_POETRY: TemplateSchema = {
   schemaVersion: 1,
   id: 'sample-vertical-poetry',
   name: '月白诗笺 · 竖排曲线题',
-  description: '传统右向左竖排诗笺，首图配拱形单行曲线标题与自动纵中横英文支持。',
+  description: '传统右向左竖排诗笺，首图配拱形单行曲线标题、淡墨竖线乌丝栏与纵中横英文支持。',
   author: 'xiaozhitou',
-  tags: ['vertical', 'poetry', 'curved-title'],
+  tags: ['vertical', 'poetry', 'curved-title', 'ruled-vertical'],
   supportedAspectRatios: ['3:4', '9:16'],
   defaultAspectRatio: '3:4',
   fonts: {
@@ -351,12 +354,26 @@ export const SAMPLE_VERTICAL_POETRY: TemplateSchema = {
         },
       },
       bodyBounds: { x: 48, y: 152, width: 444, height: 500 },
+      paperPattern: {
+        region: 'body',
+        avoidForegroundImages: false,
+        pattern: {
+          type: 'ruled-vertical',
+          spacing: 52,
+          offsetX: 0,
+          color: '#CBD6DD',
+          lineWidth: 0.75,
+          lineStyle: 'solid',
+        },
+      },
       foregroundImages: [
         {
           id: 'ink-mountain-overlay',
           source: { type: 'single', src: '/assets/samples/ink-mist.svg' },
           pageScope: 'all',
           renderRect: { x: 0, y: 540, width: 540, height: 180 },
+          fit: 'cover',
+          objectPosition: 'bottom',
           interaction: 'overlay',
           opacity: 0.25,
           zIndex: 1,
@@ -385,14 +402,197 @@ export const SAMPLE_VERTICAL_POETRY: TemplateSchema = {
         },
       },
       bodyBounds: { x: 48, y: 184, width: 444, height: 690 },
+      paperPattern: {
+        region: 'body',
+        avoidForegroundImages: false,
+        pattern: {
+          type: 'ruled-vertical',
+          spacing: 52,
+          offsetX: 0,
+          color: '#CBD6DD',
+          lineWidth: 0.75,
+          lineStyle: 'solid',
+        },
+      },
       foregroundImages: [],
       footerHeight: 48,
     },
   },
 };
 
+/**
+ * Sample 4: Modern lined notebook template — horizontal handwritten style with ruled lines
+ * strictly inside bodyBounds and automatically clipped around right-anchored foreground photos.
+ */
+export const SAMPLE_NOTEBOOK_RULED: TemplateSchema = {
+  schemaVersion: 1,
+  id: 'sample-notebook-ruled',
+  name: '奶油横线本 · 手写随笔',
+  description: '现代横线笔记本模板，横线仅存于正文区并自动让开标题与前景照片，适配手写体排版。',
+  author: 'xiaozhitou',
+  tags: ['horizontal', 'notebook', 'ruled-horizontal'],
+  supportedAspectRatios: ['3:4', '4:5', '1:1'],
+  defaultAspectRatio: '3:4',
+  fonts: {
+    cjk: ['lxgw-wenkai'],
+    latin: ['lora'],
+  },
+  background: {
+    type: 'solid',
+    color: '#FCF9F2',
+  },
+  bodyStyle: {
+    fontSize: 20,
+    lineHeight: 34,
+    fontWeight: 400,
+    fontStyle: 'normal',
+    fill: '#2E2A25',
+    cjkFontId: 'lxgw-wenkai',
+    latinFontId: 'lora',
+  },
+  bodyLayout: {
+    mode: 'horizontal',
+    align: 'left',
+    paragraphGap: 0,
+    clreq: {
+      kinsoku: true,
+      cjkLatinGapEm: 0.2,
+      punctuationSqueeze: false,
+    },
+  },
+  pagination: {
+    strategy: 'greedy',
+    minOrphanLines: 2,
+    minWidowLines: 2,
+  },
+  pageNumber: {
+    enabled: true,
+    format: 'current-total',
+    align: 'center',
+    offsetY: 20,
+    style: {
+      fontSize: 12,
+      lineHeight: 16,
+      fontWeight: 400,
+      fontStyle: 'normal',
+      fill: '#9C9284',
+      cjkFontId: 'lxgw-wenkai',
+      latinFontId: 'lora',
+    },
+  },
+  layouts: {
+    '3:4': {
+      padding: { top: 44, right: 42, bottom: 44, left: 42 },
+      title: {
+        align: 'left',
+        bounds: { x: 42, y: 42, width: 456, height: 64 },
+        style: {
+          fontSize: 28,
+          lineHeight: 36,
+          fontWeight: 600,
+          fontStyle: 'normal',
+          fill: '#26211C',
+          cjkFontId: 'lxgw-wenkai',
+          latinFontId: 'lora',
+        },
+      },
+      bodyBounds: { x: 42, y: 126, width: 456, height: 530 },
+      paperPattern: {
+        region: 'body',
+        avoidForegroundImages: true,
+        pattern: {
+          type: 'ruled-horizontal',
+          spacing: 34,
+          offsetY: 30,
+          color: '#DFD7C8',
+          lineWidth: 1,
+          lineStyle: 'solid',
+        },
+      },
+      foregroundImages: [
+        {
+          id: 'notebook-polaroid-right',
+          source: { type: 'single', src: '/assets/samples/notebook-coffee.svg' },
+          pageScope: 'first',
+          renderRect: { x: 358, y: 136, width: 140, height: 168 },
+          fit: 'cover',
+          objectPosition: 'center',
+          borderRadius: 10,
+          interaction: 'wrap',
+          wrapSide: 'right',
+          margin: { top: 6, right: 0, bottom: 10, left: 16 },
+        },
+      ],
+      footerHeight: 40,
+    },
+    '4:5': {
+      padding: { top: 40, right: 42, bottom: 40, left: 42 },
+      title: {
+        align: 'left',
+        bounds: { x: 42, y: 38, width: 456, height: 60 },
+        style: {
+          fontSize: 27,
+          lineHeight: 34,
+          fontWeight: 600,
+          fontStyle: 'normal',
+          fill: '#26211C',
+          cjkFontId: 'lxgw-wenkai',
+          latinFontId: 'lora',
+        },
+      },
+      bodyBounds: { x: 42, y: 118, width: 456, height: 498 },
+      paperPattern: {
+        region: 'body',
+        avoidForegroundImages: true,
+        pattern: {
+          type: 'ruled-horizontal',
+          spacing: 34,
+          offsetY: 30,
+          color: '#DFD7C8',
+          lineWidth: 1,
+          lineStyle: 'solid',
+        },
+      },
+      foregroundImages: [],
+      footerHeight: 38,
+    },
+    '1:1': {
+      padding: { top: 36, right: 40, bottom: 36, left: 40 },
+      title: {
+        align: 'left',
+        bounds: { x: 40, y: 34, width: 460, height: 54 },
+        style: {
+          fontSize: 26,
+          lineHeight: 32,
+          fontWeight: 600,
+          fontStyle: 'normal',
+          fill: '#26211C',
+          cjkFontId: 'lxgw-wenkai',
+          latinFontId: 'lora',
+        },
+      },
+      bodyBounds: { x: 40, y: 106, width: 460, height: 378 },
+      paperPattern: {
+        region: 'body',
+        avoidForegroundImages: true,
+        pattern: {
+          type: 'ruled-horizontal',
+          spacing: 34,
+          offsetY: 30,
+          color: '#DFD7C8',
+          lineWidth: 1,
+          lineStyle: 'dashed',
+        },
+      },
+      foregroundImages: [],
+      footerHeight: 34,
+    },
+  },
+};
+
 export const SAMPLE_TEMPLATES: readonly TemplateSchema[] = [
   SAMPLE_EDITORIAL_HORIZONTAL,
+  SAMPLE_NOTEBOOK_RULED,
   SAMPLE_MANUSCRIPT_GRID,
   SAMPLE_VERTICAL_POETRY,
 ];

@@ -5,6 +5,7 @@ import type {
   AspectRatioLayoutSpec,
   BodyLayoutConfig,
   ForegroundImageSpec,
+  PaperPatternSpec,
   Rect,
   TemplateSchema,
   TextRenderStyle,
@@ -26,6 +27,9 @@ const VALID_INTERACTIONS = new Set(['wrap', 'skip', 'overlay']);
 const VALID_PAGE_SCOPES = new Set(['first', 'middle', 'last', 'all']);
 const VALID_VERTICAL_ENGLISH = new Set(['sideways', 'tate-chu-yoko', 'upright']);
 const VALID_VERTICAL_PUNCT = new Set(['mainland', 'traditional-center']);
+const VALID_IMAGE_FITS = new Set(['contain', 'cover', 'fill']);
+const VALID_IMAGE_POSITIONS = new Set(['center', 'top', 'bottom', 'left', 'right']);
+const VALID_PATTERN_LINE_STYLES = new Set(['solid', 'dashed']);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -41,6 +45,16 @@ function isPositiveNumber(value: unknown): value is number {
 
 function isNonNegativeNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0;
+}
+
+function isValidPaddingObject(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    isNonNegativeNumber(value.top) &&
+    isNonNegativeNumber(value.right) &&
+    isNonNegativeNumber(value.bottom) &&
+    isNonNegativeNumber(value.left)
+  );
 }
 
 function validateRect(
@@ -167,6 +181,191 @@ function validateTextStyle(
   return true;
 }
 
+function validatePaperPattern(
+  spec: unknown,
+  path: string,
+  bodyLayout: BodyLayoutConfig,
+  canvasWidth: number,
+  canvasHeight: number,
+  errors: ValidationIssue[],
+): spec is PaperPatternSpec {
+  if (bodyLayout.mode === 'grid') {
+    errors.push({
+      path,
+      code: 'PAPER_PATTERN_IN_GRID_MODE',
+      message:
+        'paperPattern is not allowed when bodyLayout.mode is "grid" (manuscript grid draws its own dynamic grid lines; ADR-003).',
+    });
+    return false;
+  }
+
+  if (!isRecord(spec)) {
+    errors.push({
+      path,
+      code: 'INVALID_PAPER_PATTERN',
+      message: 'paperPattern must be an object.',
+    });
+    return false;
+  }
+
+  if (spec.region !== 'body' && spec.region !== 'canvas') {
+    validateRect(spec.region, `${path}.region`, canvasWidth, canvasHeight, errors);
+  }
+
+  if (spec.avoidForegroundImages !== undefined && typeof spec.avoidForegroundImages !== 'boolean') {
+    errors.push({
+      path: `${path}.avoidForegroundImages`,
+      code: 'INVALID_PATTERN_AVOID_IMAGES',
+      message: 'avoidForegroundImages must be a boolean when provided.',
+    });
+  }
+
+  const pattern = spec.pattern;
+  const patternPath = `${path}.pattern`;
+  if (!isRecord(pattern)) {
+    errors.push({
+      path: patternPath,
+      code: 'INVALID_PATTERN_KIND',
+      message: 'paperPattern.pattern must be an object.',
+    });
+    return false;
+  }
+
+  const validateLineStyle = (val: unknown) => {
+    if (val !== undefined && (typeof val !== 'string' || !VALID_PATTERN_LINE_STYLES.has(val))) {
+      errors.push({
+        path: `${patternPath}.lineStyle`,
+        code: 'INVALID_PATTERN_LINE_STYLE',
+        message: 'lineStyle must be "solid" or "dashed".',
+      });
+    }
+  };
+
+  if (pattern.type === 'ruled-horizontal') {
+    if (!isPositiveNumber(pattern.spacing)) {
+      errors.push({
+        path: `${patternPath}.spacing`,
+        code: 'INVALID_PATTERN_SPACING',
+        message: 'ruled-horizontal spacing must be a positive number.',
+      });
+    }
+    if (
+      pattern.offsetY !== undefined &&
+      (typeof pattern.offsetY !== 'number' || !Number.isFinite(pattern.offsetY))
+    ) {
+      errors.push({
+        path: `${patternPath}.offsetY`,
+        code: 'INVALID_PATTERN_OFFSET',
+        message: 'ruled-horizontal offsetY must be a finite number.',
+      });
+    }
+    if (!isNonEmptyString(pattern.color)) {
+      errors.push({
+        path: `${patternPath}.color`,
+        code: 'INVALID_PATTERN_COLOR',
+        message: 'pattern color must be a non-empty string.',
+      });
+    }
+    if (!isPositiveNumber(pattern.lineWidth)) {
+      errors.push({
+        path: `${patternPath}.lineWidth`,
+        code: 'INVALID_PATTERN_LINE_WIDTH',
+        message: 'pattern lineWidth must be a positive number.',
+      });
+    }
+    validateLineStyle(pattern.lineStyle);
+  } else if (pattern.type === 'ruled-vertical') {
+    if (!isPositiveNumber(pattern.spacing)) {
+      errors.push({
+        path: `${patternPath}.spacing`,
+        code: 'INVALID_PATTERN_SPACING',
+        message: 'ruled-vertical spacing must be a positive number.',
+      });
+    }
+    if (
+      pattern.offsetX !== undefined &&
+      (typeof pattern.offsetX !== 'number' || !Number.isFinite(pattern.offsetX))
+    ) {
+      errors.push({
+        path: `${patternPath}.offsetX`,
+        code: 'INVALID_PATTERN_OFFSET',
+        message: 'ruled-vertical offsetX must be a finite number.',
+      });
+    }
+    if (!isNonEmptyString(pattern.color)) {
+      errors.push({
+        path: `${patternPath}.color`,
+        code: 'INVALID_PATTERN_COLOR',
+        message: 'pattern color must be a non-empty string.',
+      });
+    }
+    if (!isPositiveNumber(pattern.lineWidth)) {
+      errors.push({
+        path: `${patternPath}.lineWidth`,
+        code: 'INVALID_PATTERN_LINE_WIDTH',
+        message: 'pattern lineWidth must be a positive number.',
+      });
+    }
+    validateLineStyle(pattern.lineStyle);
+  } else if (pattern.type === 'square-grid') {
+    if (!isPositiveNumber(pattern.cellSize)) {
+      errors.push({
+        path: `${patternPath}.cellSize`,
+        code: 'INVALID_PATTERN_CELL_SIZE',
+        message: 'square-grid cellSize must be a positive number.',
+      });
+    }
+    if (!isNonEmptyString(pattern.color)) {
+      errors.push({
+        path: `${patternPath}.color`,
+        code: 'INVALID_PATTERN_COLOR',
+        message: 'pattern color must be a non-empty string.',
+      });
+    }
+    if (!isPositiveNumber(pattern.lineWidth)) {
+      errors.push({
+        path: `${patternPath}.lineWidth`,
+        code: 'INVALID_PATTERN_LINE_WIDTH',
+        message: 'pattern lineWidth must be a positive number.',
+      });
+    }
+    validateLineStyle(pattern.lineStyle);
+  } else if (pattern.type === 'dot-grid') {
+    if (!isPositiveNumber(pattern.cellSize)) {
+      errors.push({
+        path: `${patternPath}.cellSize`,
+        code: 'INVALID_PATTERN_CELL_SIZE',
+        message: 'dot-grid cellSize must be a positive number.',
+      });
+    }
+    if (
+      !isPositiveNumber(pattern.dotRadius) ||
+      (isPositiveNumber(pattern.cellSize) && pattern.dotRadius >= pattern.cellSize / 2)
+    ) {
+      errors.push({
+        path: `${patternPath}.dotRadius`,
+        code: 'INVALID_PATTERN_DOT_RADIUS',
+        message: 'dot-grid dotRadius must be positive and smaller than cellSize / 2.',
+      });
+    }
+    if (!isNonEmptyString(pattern.color)) {
+      errors.push({
+        path: `${patternPath}.color`,
+        code: 'INVALID_PATTERN_COLOR',
+        message: 'pattern color must be a non-empty string.',
+      });
+    }
+  } else {
+    errors.push({
+      path: `${patternPath}.type`,
+      code: 'INVALID_PATTERN_TYPE',
+      message: 'pattern.type must be ruled-horizontal, ruled-vertical, square-grid, or dot-grid.',
+    });
+  }
+
+  return true;
+}
+
 function validateForegroundImage(
   img: unknown,
   path: string,
@@ -242,6 +441,45 @@ function validateForegroundImage(
     canvasHeight,
     errors,
   );
+
+  if (img.fit !== undefined && (typeof img.fit !== 'string' || !VALID_IMAGE_FITS.has(img.fit))) {
+    errors.push({
+      path: `${path}.fit`,
+      code: 'INVALID_IMAGE_FIT',
+      message: 'fit must be one of contain, cover, fill.',
+    });
+  }
+
+  if (
+    img.objectPosition !== undefined &&
+    (typeof img.objectPosition !== 'string' || !VALID_IMAGE_POSITIONS.has(img.objectPosition))
+  ) {
+    errors.push({
+      path: `${path}.objectPosition`,
+      code: 'INVALID_IMAGE_POSITION',
+      message: 'objectPosition must be one of center, top, bottom, left, right.',
+    });
+  }
+
+  if (img.borderRadius !== undefined && !isNonNegativeNumber(img.borderRadius)) {
+    errors.push({
+      path: `${path}.borderRadius`,
+      code: 'INVALID_BORDER_RADIUS',
+      message: 'borderRadius must be a non-negative finite number.',
+    });
+  }
+
+  if (
+    img.margin !== undefined &&
+    !isNonNegativeNumber(img.margin) &&
+    !isValidPaddingObject(img.margin)
+  ) {
+    errors.push({
+      path: `${path}.margin`,
+      code: 'INVALID_IMAGE_MARGIN',
+      message: 'margin must be a non-negative number or { top, right, bottom, left } object.',
+    });
+  }
 
   if (typeof img.interaction !== 'string' || !VALID_INTERACTIONS.has(img.interaction)) {
     errors.push({
@@ -347,13 +585,7 @@ function validateAspectLayout(
   const preset = getCanvasPreset(ratio);
   const { width: canvasWidth, height: canvasHeight } = preset.logical;
 
-  if (
-    !isRecord(layout.padding) ||
-    !isNonNegativeNumber(layout.padding.top) ||
-    !isNonNegativeNumber(layout.padding.right) ||
-    !isNonNegativeNumber(layout.padding.bottom) ||
-    !isNonNegativeNumber(layout.padding.left)
-  ) {
+  if (!isValidPaddingObject(layout.padding)) {
     errors.push({
       path: `${path}.padding`,
       code: 'INVALID_PADDING',
@@ -375,6 +607,17 @@ function validateAspectLayout(
       code: 'INVALID_FOOTER_HEIGHT',
       message: 'footerHeight must be a non-negative number smaller than canvas height.',
     });
+  }
+
+  if (layout.paperPattern !== undefined) {
+    validatePaperPattern(
+      layout.paperPattern,
+      `${path}.paperPattern`,
+      bodyLayout,
+      canvasWidth,
+      canvasHeight,
+      errors,
+    );
   }
 
   if (layout.title !== undefined) {
@@ -631,6 +874,27 @@ export function validateTemplateSchema(input: unknown): ValidationResult<Templat
         path: 'background.src',
         code: 'INVALID_BACKGROUND_IMAGE',
         message: 'Image background requires a non-empty src.',
+      });
+    }
+    if (
+      input.background.fit !== undefined &&
+      (typeof input.background.fit !== 'string' || !VALID_IMAGE_FITS.has(input.background.fit))
+    ) {
+      errors.push({
+        path: 'background.fit',
+        code: 'INVALID_IMAGE_FIT',
+        message: 'background.fit must be one of contain, cover, fill.',
+      });
+    }
+    if (
+      input.background.objectPosition !== undefined &&
+      (typeof input.background.objectPosition !== 'string' ||
+        !VALID_IMAGE_POSITIONS.has(input.background.objectPosition))
+    ) {
+      errors.push({
+        path: 'background.objectPosition',
+        code: 'INVALID_IMAGE_POSITION',
+        message: 'background.objectPosition must be one of center, top, bottom, left, right.',
       });
     }
   } else {

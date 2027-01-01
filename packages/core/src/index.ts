@@ -7,6 +7,7 @@ export type {
   ImageDrawCommand,
   LineSegment,
   PageRenderIR,
+  PaperPatternCommand,
   RenderCommand,
   TextRunCommand,
 } from './ir/render.js';
@@ -38,6 +39,8 @@ export type {
   GridBodyLayout,
   GridCutout,
   HorizontalBodyLayout,
+  ImageFitMode,
+  ImagePosition,
   ImageSourceSpec,
   ObstacleShape,
   Padding,
@@ -45,6 +48,9 @@ export type {
   PageScope,
   PaginationConfig,
   PaginationStrategy,
+  PaperPatternKind,
+  PaperPatternSpec,
+  PatternLineStyle,
   Point,
   Rect,
   TemplateFontsConfig,
@@ -66,6 +72,7 @@ export {
 export {
   SAMPLE_EDITORIAL_HORIZONTAL,
   SAMPLE_MANUSCRIPT_GRID,
+  SAMPLE_NOTEBOOK_RULED,
   SAMPLE_TEMPLATES,
   SAMPLE_VERTICAL_POETRY,
 } from './templates/samples.js';

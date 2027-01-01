@@ -525,4 +525,222 @@ describe('validateTemplateSchema', () => {
       expect(codes).toContain('GRID_CUTOUT_IN_NON_GRID_MODE');
     }
   });
+
+  it('validates image fit, objectPosition, borderRadius, and margin fields', () => {
+    const tpl = clone(SAMPLE_EDITORIAL_HORIZONTAL);
+    const layout34 = tpl.layouts['3:4'];
+    if (!layout34) throw new Error('expected 3:4 layout');
+
+    const bad = validateTemplateSchema({
+      ...tpl,
+      background: {
+        type: 'image',
+        src: '/bg.png',
+        fit: 'stretch',
+        objectPosition: 'diagonal',
+      },
+      layouts: {
+        ...tpl.layouts,
+        '3:4': {
+          ...layout34,
+          foregroundImages: [
+            {
+              id: 'bad-img-props',
+              source: { type: 'single', src: '/img.png' },
+              pageScope: 'first',
+              renderRect: { x: 40, y: 150, width: 120, height: 120 },
+              fit: 'tile',
+              objectPosition: 'middle-left',
+              borderRadius: -4,
+              margin: { top: 8, right: -2, bottom: 8, left: 8 },
+              interaction: 'wrap',
+              wrapSide: 'left',
+            },
+          ],
+        },
+      },
+    });
+
+    expect(bad.ok).toBe(false);
+    if (!bad.ok) {
+      const codes = bad.errors.map((e) => e.code);
+      expect(codes).toContain('INVALID_IMAGE_FIT');
+      expect(codes).toContain('INVALID_IMAGE_POSITION');
+      expect(codes).toContain('INVALID_BORDER_RADIUS');
+      expect(codes).toContain('INVALID_IMAGE_MARGIN');
+    }
+  });
+
+  it('validates all 4 paperPattern presets and forbids paperPattern in grid mode (ADR-003)', () => {
+    const tpl = clone(SAMPLE_EDITORIAL_HORIZONTAL);
+    const layout34 = tpl.layouts['3:4'];
+    if (!layout34) throw new Error('expected 3:4 layout');
+
+    // Valid square-grid & dot-grid with custom Rect and canvas regions
+    const validSquare = validateTemplateSchema({
+      ...tpl,
+      layouts: {
+        ...tpl.layouts,
+        '3:4': {
+          ...layout34,
+          paperPattern: {
+            region: 'canvas',
+            avoidForegroundImages: true,
+            pattern: {
+              type: 'square-grid',
+              cellSize: 20,
+              color: '#E0DCD3',
+              lineWidth: 0.75,
+              lineStyle: 'solid',
+            },
+          },
+        },
+      },
+    });
+    expect(validSquare.ok).toBe(true);
+
+    const validDot = validateTemplateSchema({
+      ...tpl,
+      layouts: {
+        ...tpl.layouts,
+        '3:4': {
+          ...layout34,
+          paperPattern: {
+            region: { x: 40, y: 140, width: 460, height: 500 },
+            avoidForegroundImages: true,
+            pattern: {
+              type: 'dot-grid',
+              cellSize: 18,
+              dotRadius: 1.5,
+              color: '#C7C1B5',
+            },
+          },
+        },
+      },
+    });
+    expect(validDot.ok).toBe(true);
+
+    // Forbidden in grid mode
+    const badGrid = clone(SAMPLE_MANUSCRIPT_GRID);
+    const gridLayout34 = badGrid.layouts['3:4'];
+    if (!gridLayout34) throw new Error('expected 3:4 layout');
+
+    const gridWithPattern = validateTemplateSchema({
+      ...badGrid,
+      layouts: {
+        ...badGrid.layouts,
+        '3:4': {
+          ...gridLayout34,
+          paperPattern: {
+            region: 'body',
+            pattern: {
+              type: 'ruled-horizontal',
+              spacing: 30,
+              color: '#ccc',
+              lineWidth: 1,
+            },
+          },
+        },
+      },
+    });
+    expect(gridWithPattern.ok).toBe(false);
+    if (!gridWithPattern.ok) {
+      expect(gridWithPattern.errors.some((e) => e.code === 'PAPER_PATTERN_IN_GRID_MODE')).toBe(
+        true,
+      );
+    }
+
+    // Invalid pattern configs across all 4 kinds + unknown type + bad region
+    const invalidPatterns: ReadonlyArray<{
+      readonly pattern: unknown;
+      readonly expected: string[];
+    }> = [
+      {
+        pattern: {
+          type: 'ruled-horizontal',
+          spacing: 0,
+          offsetY: Number.NaN,
+          color: '',
+          lineWidth: 0,
+          lineStyle: 'wavy',
+        },
+        expected: [
+          'INVALID_PATTERN_SPACING',
+          'INVALID_PATTERN_OFFSET',
+          'INVALID_PATTERN_COLOR',
+          'INVALID_PATTERN_LINE_WIDTH',
+          'INVALID_PATTERN_LINE_STYLE',
+        ],
+      },
+      {
+        pattern: {
+          type: 'ruled-vertical',
+          spacing: -5,
+          offsetX: Number.POSITIVE_INFINITY,
+          color: '',
+          lineWidth: -1,
+          lineStyle: 'dotted',
+        },
+        expected: [
+          'INVALID_PATTERN_SPACING',
+          'INVALID_PATTERN_OFFSET',
+          'INVALID_PATTERN_COLOR',
+          'INVALID_PATTERN_LINE_WIDTH',
+          'INVALID_PATTERN_LINE_STYLE',
+        ],
+      },
+      {
+        pattern: {
+          type: 'square-grid',
+          cellSize: 0,
+          color: '',
+          lineWidth: 0,
+        },
+        expected: [
+          'INVALID_PATTERN_CELL_SIZE',
+          'INVALID_PATTERN_COLOR',
+          'INVALID_PATTERN_LINE_WIDTH',
+        ],
+      },
+      {
+        pattern: {
+          type: 'dot-grid',
+          cellSize: 10,
+          dotRadius: 6, // >= cellSize / 2
+          color: '',
+        },
+        expected: ['INVALID_PATTERN_DOT_RADIUS', 'INVALID_PATTERN_COLOR'],
+      },
+      {
+        pattern: { type: 'hexagon' },
+        expected: ['INVALID_PATTERN_TYPE'],
+      },
+    ];
+
+    for (const tc of invalidPatterns) {
+      const r = validateTemplateSchema({
+        ...tpl,
+        layouts: {
+          ...tpl.layouts,
+          '3:4': {
+            ...layout34,
+            paperPattern: {
+              region: { x: 0, y: 0, width: 999, height: 100 },
+              avoidForegroundImages: 'yes',
+              pattern: tc.pattern,
+            },
+          },
+        },
+      });
+      expect(r.ok).toBe(false);
+      if (!r.ok) {
+        const codes = r.errors.map((e) => e.code);
+        expect(codes).toContain('RECT_OUT_OF_BOUNDS');
+        expect(codes).toContain('INVALID_PATTERN_AVOID_IMAGES');
+        for (const exp of tc.expected) {
+          expect(codes).toContain(exp);
+        }
+      }
+    }
+  });
 });

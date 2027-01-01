@@ -110,12 +110,17 @@ function runValidation(rawJson: string): void {
   const result = validateTemplateSchema(parsed);
   if (result.ok) {
     const tpl = result.value;
+    const defaultLayout = tpl.layouts[tpl.defaultAspectRatio];
+    const patternSummary = defaultLayout?.paperPattern
+      ? `${defaultLayout.paperPattern.pattern.type}（区域: ${typeof defaultLayout.paperPattern.region === 'string' ? defaultLayout.paperPattern.region : 'custom rect'}，避让前景图: ${defaultLayout.paperPattern.avoidForegroundImages !== false ? '是' : '否'}）`
+      : '无';
     outputEl.innerHTML = `
       <div class="status pass">校验通过（TemplateSchema v${tpl.schemaVersion}）</div>
       <ul class="issue-list">
         <li><strong>模板 ID：</strong>${escapeHtml(tpl.id)}</li>
         <li><strong>名称：</strong>${escapeHtml(tpl.name)}</li>
         <li><strong>正文主引擎：</strong><code>${tpl.bodyLayout.mode}</code></li>
+        <li><strong>默认比例底纹：</strong>${escapeHtml(patternSummary)}</li>
         <li><strong>支持比例子集：</strong>${tpl.supportedAspectRatios.join(', ')}（默认 ${tpl.defaultAspectRatio}）</li>
         <li><strong>分页策略：</strong><code>${tpl.pagination.strategy}</code></li>
         <li><strong>字体配置：</strong>CJK [${tpl.fonts.cjk.join(', ')}] · Latin [${tpl.fonts.latin.join(', ')}]</li>

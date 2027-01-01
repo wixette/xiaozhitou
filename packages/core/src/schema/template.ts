@@ -21,6 +21,9 @@ export interface Padding {
   readonly left: number;
 }
 
+export type ImageFitMode = 'contain' | 'cover' | 'fill';
+export type ImagePosition = 'center' | 'top' | 'bottom' | 'left' | 'right';
+
 export type BackgroundSpec =
   | {
       readonly type: 'solid';
@@ -34,7 +37,8 @@ export type BackgroundSpec =
   | {
       readonly type: 'image';
       readonly src: string;
-      readonly fit?: 'cover' | 'contain';
+      readonly fit?: ImageFitMode;
+      readonly objectPosition?: ImagePosition;
       readonly opacity?: number;
     };
 
@@ -92,19 +96,16 @@ export type ObstacleShape =
   | {
       readonly type: 'rect';
       readonly rect: Rect;
-      readonly margin?: number;
     }
   | {
       readonly type: 'circle';
       readonly cx: number;
       readonly cy: number;
       readonly radius: number;
-      readonly margin?: number;
     }
   | {
       readonly type: 'polygon';
       readonly points: readonly Point[];
-      readonly margin?: number;
     };
 
 export interface GridCutout {
@@ -126,14 +127,68 @@ export interface ForegroundImageSpec {
   readonly source: ImageSourceSpec;
   readonly pageScope: PageScope;
   readonly renderRect: Rect;
+  /** Image scaling strategy inside renderRect (defaults to 'contain') */
+  readonly fit?: ImageFitMode;
+  /** Alignment anchor when fit is 'cover' or 'contain' (defaults to 'center') */
+  readonly objectPosition?: ImagePosition;
+  /** Optional rounded corners in logical pixels */
+  readonly borderRadius?: number;
   readonly interaction: ForegroundInteraction;
+  /** Gap spacing around the image/obstacle for wrap, skip, and pattern cutout (defaults to 12) */
+  readonly margin?: number | Padding;
   /** Required when interaction === 'wrap' (ADR-004: single-side wrap only) */
   readonly wrapSide?: 'left' | 'right';
+  /** Optional custom contour; defaults to renderRect when omitted */
   readonly obstacle?: ObstacleShape;
   /** Optional integer grid block cutout for grid mode templates */
   readonly gridCutout?: GridCutout;
   readonly opacity?: number;
   readonly zIndex?: number;
+}
+
+export type PatternLineStyle = 'solid' | 'dashed';
+
+export type PaperPatternKind =
+  | {
+      readonly type: 'ruled-horizontal';
+      readonly spacing: number;
+      readonly offsetY?: number;
+      readonly color: string;
+      readonly lineWidth: number;
+      readonly lineStyle?: PatternLineStyle;
+    }
+  | {
+      readonly type: 'ruled-vertical';
+      readonly spacing: number;
+      readonly offsetX?: number;
+      readonly color: string;
+      readonly lineWidth: number;
+      readonly lineStyle?: PatternLineStyle;
+    }
+  | {
+      readonly type: 'square-grid';
+      readonly cellSize: number;
+      readonly color: string;
+      readonly lineWidth: number;
+      readonly lineStyle?: PatternLineStyle;
+    }
+  | {
+      readonly type: 'dot-grid';
+      readonly cellSize: number;
+      readonly dotRadius: number;
+      readonly color: string;
+    };
+
+/**
+ * Pure visual notebook paper pattern layer decoupled from text layout engines (ADR-003).
+ * Disallowed when bodyLayout.mode === 'grid' because manuscript grid generates dynamic grid lines.
+ */
+export interface PaperPatternSpec {
+  /** 'body' stays strictly within bodyBounds (avoiding title & footer); 'canvas' fills full card; or custom Rect */
+  readonly region: 'body' | 'canvas' | Rect;
+  /** Whether to clip out non-overlay foreground image safe areas (defaults to true) */
+  readonly avoidForegroundImages?: boolean;
+  readonly pattern: PaperPatternKind;
 }
 
 export interface HorizontalBodyLayout {
@@ -200,6 +255,7 @@ export interface AspectRatioLayoutSpec {
   readonly padding: Padding;
   readonly bodyBounds: Rect;
   readonly title?: TitleSpec;
+  readonly paperPattern?: PaperPatternSpec;
   readonly foregroundImages: readonly ForegroundImageSpec[];
   readonly footerHeight: number;
 }
