@@ -1,0 +1,23 @@
+{
+  "name": "@xiaozhitou/core",
+  "version": "0.0.1",
+  "license": "Apache-2.0",
+  "description": "Lightweight CJK & Latin typography card layout engine and template schema contracts for xiaozhitou.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "verify:schema": "tsx src/cli/verify-schema.ts"
+  }
+}
