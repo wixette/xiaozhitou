@@ -162,6 +162,10 @@
    - 部分 App 内置 WebView 拦截 `<a download>` 或不支持 Web Share API。
    - **必做措施**：将导出动作抽象为可注入的 `ExportAdapter` 接口，Web 默认走浏览器下载/分享，嵌入 App 时外部只需注入 JSBridge 回调接收 PNG Blob / Base64 即可直接存入系统相册。
 
+6. **横排 `skip`（跳过所在行）前景图的纵向对称与网格相位**
+   - 横排分页器统一按 `lineHeight` 网格步进（确保带横线底纹的笔记本在跳过前景图后，下方文字基线仍严格贴齐横线零漂移）。
+   - **模板设计最佳实践**：为 `skip` 图片预留整数行窗口 `bandHeight = N × lineHeight`（`N = ceil((imgHeight + 2 × desiredMarginY) / lineHeight)`），将图片居中置于该窗口 `y = bodyBounds.y + startRow × lineHeight + (bandHeight - imgHeight) / 2`，并确保 `margin.top/bottom < (bandHeight - imgHeight) / 2`（不溢出到相邻正文行），即可保证图片上下到文字字形的视觉距离完全相等，且底纹避让不会多切一条孤立空行。若模板同时将 `paragraphGap` 设为 `0` 或 `lineHeight` 的整数倍，该对称性在任意用户分段输入下都绝对成立。
+
 ---
 
 ## 7. 建议分阶段开发路线图

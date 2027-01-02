@@ -181,19 +181,27 @@ function buildEffectiveTemplate(
       },
     };
   } else if (imageMode === 'skip') {
+    const lineHeight = base.bodyStyle.lineHeight;
     const centeredWidth = Math.min(300, aspect.bodyBounds.width);
     const bannerHeight = Math.round(centeredWidth / 2);
     const centeredX = aspect.bodyBounds.x + (aspect.bodyBounds.width - centeredWidth) / 2;
-    const bannerOffsetY = Math.min(
-      Math.round(base.bodyStyle.lineHeight * 2),
-      Math.max(8, aspect.bodyBounds.height - bannerHeight - 34),
+    // Center the banner strictly inside an integer-row window so top/bottom visual gaps match
+    // and ruled-notebook lines stay cleanly clipped without spilling into adjacent text rows.
+    const slotRows = Math.ceil((bannerHeight + 16) / lineHeight);
+    const bandHeight = slotRows * lineHeight;
+    const maxStartRow = Math.max(
+      0,
+      Math.floor((aspect.bodyBounds.height - bandHeight) / lineHeight) - 1,
     );
+    const startRow = Math.min(2, maxStartRow);
+    const verticalInset = (bandHeight - bannerHeight) / 2;
+    const safeMarginY = Math.max(2, Math.floor(verticalInset) - 2);
     mutated = {
       ...baseImg,
       source: { type: 'single', src: '/assets/samples/editorial-banner.svg' },
       renderRect: {
         x: centeredX,
-        y: aspect.bodyBounds.y + bannerOffsetY,
+        y: aspect.bodyBounds.y + startRow * lineHeight + verticalInset,
         width: centeredWidth,
         height: bannerHeight,
       },
@@ -203,7 +211,7 @@ function buildEffectiveTemplate(
       wrapSide: undefined,
       obstacle: undefined,
       opacity: 1,
-      margin: 12,
+      margin: { top: safeMarginY, right: 12, bottom: safeMarginY, left: 12 },
     };
   } else {
     // overlay
