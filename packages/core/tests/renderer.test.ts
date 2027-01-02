@@ -2,8 +2,10 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import {
+  collectDocumentImageUrls,
   type DocumentRenderIR,
   exportDocumentToBlobs,
+  loadImageMap,
   type PageRenderIR,
   renderPageToCanvas,
 } from '../src/index.js';
@@ -226,6 +228,34 @@ describe('Stage 4 Canvas 2D Renderer & Exporter', () => {
       // Backing buffer released to 1x1 after export
       expect(mockObj.canvas.width).toBe(1);
       expect(mockObj.canvas.height).toBe(1);
+
+      // Verify collectDocumentImageUrls & loadImageMap (Node safe fallback)
+      const firstPage = doc.pages[0];
+      if (!firstPage) throw new Error('expected first page');
+      const docWithImages: DocumentRenderIR = {
+        ...doc,
+        pages: [
+          {
+            ...firstPage,
+            commands: [
+              { type: 'background', spec: { type: 'image', src: '/bg.svg' } },
+              {
+                type: 'image',
+                id: 'fg1',
+                src: '/fg.svg',
+                rect: { x: 0, y: 0, width: 100, height: 100 },
+                fit: 'contain',
+                objectPosition: 'center',
+                opacity: 1,
+                zIndex: 0,
+              },
+            ],
+          },
+        ],
+      };
+      expect(collectDocumentImageUrls(docWithImages)).toEqual(['/bg.svg', '/fg.svg']);
+      const imgMap = await loadImageMap(['/bg.svg']);
+      expect(imgMap.size).toBe(0);
     } finally {
       (globalThis as unknown as { OffscreenCanvas: unknown }).OffscreenCanvas = OriginalOffscreen;
     }

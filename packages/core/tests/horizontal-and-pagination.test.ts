@@ -181,12 +181,15 @@ describe('Stage 3 Horizontal Layouter & Deterministic Paginator', () => {
     expect(page0?.logicalWidth).toBe(540);
     expect(page0?.logicalHeight).toBe(720);
 
-    // Page 0 has background, paper-pattern (no phantom clipOutRects when no image is emitted), title, body, page-number
+    // Page 0 emits notebook-polaroid-right and clips paper-pattern cleanly around the emitted image
     expect(page0?.commands.some((c) => c.type === 'background')).toBe(true);
+    expect(
+      page0?.commands.some((c) => c.type === 'image' && c.id === 'notebook-polaroid-right'),
+    ).toBe(true);
     const pattern0 = page0?.commands.find((c) => c.type === 'paper-pattern');
     expect(pattern0?.type).toBe('paper-pattern');
     if (pattern0?.type === 'paper-pattern') {
-      expect(pattern0.clipOutRects).toEqual([]);
+      expect(pattern0.clipOutRects).toEqual([{ x: 342, y: 130, width: 156, height: 184 }]);
     }
     expect(page0?.commands.some((c) => c.type === 'text-run' && c.role === 'title')).toBe(true);
     expect(page0?.commands.some((c) => c.type === 'text-run' && c.role === 'page-number')).toBe(
