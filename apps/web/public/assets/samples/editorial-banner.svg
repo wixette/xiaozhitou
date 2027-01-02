@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 260" width="520" height="260">
+  <title>Minimalist twilight ridge landscape banner</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#E7DDD0"/>
+      <stop offset="60%" stop-color="#F3E8D8"/>
+      <stop offset="100%" stop-color="#E9D6BE"/>
+    </linearGradient>
+    <linearGradient id="hill-far" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#9EB0A2"/>
+      <stop offset="100%" stop-color="#7B9182"/>
+    </linearGradient>
+    <linearGradient id="hill-near" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#4D6E59"/>
+      <stop offset="100%" stop-color="#355240"/>
+    </linearGradient>
+  </defs>
+  <rect width="520" height="260" rx="12" fill="url(#sky)"/>
+  <circle cx="386" cy="76" r="34" fill="#D98B68" opacity="0.88"/>
+  <path d="M0 172 Q96 118 202 152 T428 134 T520 154 L520 260 L0 260 Z" fill="url(#hill-far)"/>
+  <path d="M0 206 Q130 152 268 190 T520 168 L520 260 L0 260 Z" fill="url(#hill-near)"/>
+  <path d="M58 198 H168" stroke="#F7F1E7" stroke-width="2" stroke-linecap="round" opacity="0.45"/>
+  <path d="M322 224 H452" stroke="#F7F1E7" stroke-width="2" stroke-linecap="round" opacity="0.35"/>
+  <text x="28" y="236" font-family="serif" font-size="14" fill="#F5EFE6" letter-spacing="3" opacity="0.9">AUTUMN RIDGE · SKIP BAND</text>
+</svg>

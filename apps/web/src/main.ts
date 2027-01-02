@@ -181,16 +181,24 @@ function buildEffectiveTemplate(
       },
     };
   } else if (imageMode === 'skip') {
-    const centeredWidth = Math.min(260, aspect.bodyBounds.width);
+    const centeredWidth = Math.min(300, aspect.bodyBounds.width);
+    const bannerHeight = Math.round(centeredWidth / 2);
     const centeredX = aspect.bodyBounds.x + (aspect.bodyBounds.width - centeredWidth) / 2;
+    const bannerOffsetY = Math.min(
+      Math.round(base.bodyStyle.lineHeight * 2),
+      Math.max(8, aspect.bodyBounds.height - bannerHeight - 34),
+    );
     mutated = {
       ...baseImg,
+      source: { type: 'single', src: '/assets/samples/editorial-banner.svg' },
       renderRect: {
         x: centeredX,
-        y: baseImg.renderRect.y,
+        y: aspect.bodyBounds.y + bannerOffsetY,
         width: centeredWidth,
-        height: 150,
+        height: bannerHeight,
       },
+      fit: 'contain',
+      borderRadius: 10,
       interaction: 'skip',
       wrapSide: undefined,
       obstacle: undefined,
