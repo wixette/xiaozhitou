@@ -156,6 +156,260 @@ exports[`PageRenderIR deterministic snapshots for wrap, skip, and overlay (v0.0.
 }
 `;
 
+exports[`PageRenderIR deterministic snapshots for wrap, skip, and overlay (v0.0.3) > matches vertical poetry IR snapshot with vertical-rl columns, vertical punctuation, tate-chu-yoko and sideways English 1`] = `
+{
+  "aspectRatio": "3:4",
+  "pageCount": 1,
+  "pages": [
+    {
+      "bodyRuns": [
+        {
+          "text": "︽",
+          "x": 454,
+          "y": 171.7,
+        },
+        {
+          "text": "靜",
+          "x": 454,
+          "y": 198.7,
+        },
+        {
+          "text": "夜",
+          "x": 454,
+          "y": 225.7,
+        },
+        {
+          "text": "思",
+          "x": 454,
+          "y": 252.7,
+        },
+        {
+          "text": "︾",
+          "x": 454,
+          "y": 279.7,
+        },
+        {
+          "text": "︱",
+          "x": 454,
+          "y": 306.7,
+        },
+        {
+          "text": "︱",
+          "x": 454,
+          "y": 333.7,
+        },
+        {
+          "text": "李",
+          "x": 454,
+          "y": 360.7,
+        },
+        {
+          "text": "白",
+          "x": 454,
+          "y": 387.7,
+        },
+        {
+          "text": "床",
+          "x": 402,
+          "y": 171.7,
+        },
+        {
+          "text": "前",
+          "x": 402,
+          "y": 198.7,
+        },
+        {
+          "text": "明",
+          "x": 402,
+          "y": 225.7,
+        },
+        {
+          "text": "月",
+          "x": 402,
+          "y": 252.7,
+        },
+        {
+          "text": "光",
+          "x": 402,
+          "y": 279.7,
+        },
+        {
+          "text": "︐",
+          "x": 402,
+          "y": 306.7,
+        },
+        {
+          "text": "疑",
+          "x": 350,
+          "y": 171.7,
+        },
+        {
+          "text": "是",
+          "x": 350,
+          "y": 198.7,
+        },
+        {
+          "text": "地",
+          "x": 350,
+          "y": 225.7,
+        },
+        {
+          "text": "上",
+          "x": 350,
+          "y": 252.7,
+        },
+        {
+          "text": "霜",
+          "x": 350,
+          "y": 279.7,
+        },
+        {
+          "text": "︒",
+          "x": 350,
+          "y": 306.7,
+        },
+        {
+          "text": "舉",
+          "x": 298,
+          "y": 171.7,
+        },
+        {
+          "text": "頭",
+          "x": 298,
+          "y": 198.7,
+        },
+        {
+          "text": "望",
+          "x": 298,
+          "y": 225.7,
+        },
+        {
+          "text": "明",
+          "x": 298,
+          "y": 252.7,
+        },
+        {
+          "text": "月",
+          "x": 298,
+          "y": 279.7,
+        },
+        {
+          "text": "︐",
+          "x": 298,
+          "y": 306.7,
+        },
+        {
+          "text": "低",
+          "x": 246,
+          "y": 171.7,
+        },
+        {
+          "text": "頭",
+          "x": 246,
+          "y": 198.7,
+        },
+        {
+          "text": "思",
+          "x": 246,
+          "y": 225.7,
+        },
+        {
+          "text": "故",
+          "x": 246,
+          "y": 252.7,
+        },
+        {
+          "text": "鄉",
+          "x": 246,
+          "y": 279.7,
+        },
+        {
+          "text": "︒",
+          "x": 246,
+          "y": 306.7,
+        },
+        {
+          "text": "乙",
+          "x": 142,
+          "y": 171.7,
+        },
+        {
+          "text": "巳",
+          "x": 142,
+          "y": 198.7,
+        },
+        {
+          "scaleX": 0.523,
+          "text": "2026",
+          "x": 140.2,
+          "y": 226.2,
+        },
+        {
+          "text": "﹁",
+          "x": 142,
+          "y": 252.7,
+        },
+        {
+          "text": "小",
+          "x": 142,
+          "y": 279.7,
+        },
+        {
+          "text": "紙",
+          "x": 142,
+          "y": 306.7,
+        },
+        {
+          "text": "頭",
+          "x": 142,
+          "y": 333.7,
+        },
+        {
+          "text": "﹂",
+          "x": 142,
+          "y": 360.7,
+        },
+        {
+          "text": "與",
+          "x": 90,
+          "y": 171.7,
+        },
+        {
+          "rotDeg": 90,
+          "text": "TypeScript",
+          "x": 94.3,
+          "y": 179,
+        },
+        {
+          "text": "詩",
+          "x": 90,
+          "y": 333.7,
+        },
+        {
+          "text": "箋",
+          "x": 90,
+          "y": 360.7,
+        },
+        {
+          "text": "︕",
+          "x": 90,
+          "y": 387.7,
+        },
+      ],
+      "footer": "一",
+      "images": [
+        {
+          "id": "ink-mountain-overlay",
+          "opacity": 0.25,
+        },
+      ],
+      "pageIndex": 0,
+    },
+  ],
+  "templateId": "sample-vertical-poetry",
+}
+`;
+
 exports[`PageRenderIR deterministic snapshots for wrap, skip, and overlay (v0.0.3) > renders text over overlay foreground image without shrinking text width or clipping pattern 1`] = `
 {
   "aspectRatio": "3:4",

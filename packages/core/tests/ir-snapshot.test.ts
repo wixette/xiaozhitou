@@ -7,6 +7,7 @@ import {
   SAMPLE_EDITORIAL_HORIZONTAL,
   SAMPLE_MANUSCRIPT_GRID,
   SAMPLE_NOTEBOOK_RULED,
+  SAMPLE_VERTICAL_POETRY,
   type TemplateSchema,
 } from '../src/index.js';
 
@@ -213,5 +214,63 @@ describe('PageRenderIR deterministic snapshots for wrap, skip, and overlay (v0.0
 
     expect(gridSummary.pageCount).toBeGreaterThanOrEqual(1);
     expect(gridSummary).toMatchSnapshot();
+  });
+
+  it('matches vertical poetry IR snapshot with vertical-rl columns, vertical punctuation, tate-chu-yoko and sideways English', () => {
+    const poemBody = [
+      '《靜夜思》——李白',
+      '床前明月光，',
+      '疑是地上霜。',
+      '舉頭望明月，',
+      '低頭思故鄉。',
+      '',
+      '乙巳 2026 「小紙頭」',
+      '與 TypeScript 詩箋！',
+    ].join('\n');
+
+    const doc = layoutDocument({
+      template: SAMPLE_VERTICAL_POETRY,
+      aspectRatio: '3:4',
+      title: '月白詩箋 · 豎排',
+      body: poemBody,
+      measurer: new MockFontMeasurer(),
+    });
+
+    const verticalSummary = {
+      templateId: doc.templateId,
+      aspectRatio: doc.aspectRatio,
+      pageCount: doc.pages.length,
+      pages: doc.pages.map((p) => {
+        const footer = p.commands
+          .filter((c) => c.type === 'text-run' && c.role === 'page-number')
+          .map((c) => (c.type === 'text-run' ? c.text : ''))
+          .join('');
+        return {
+          pageIndex: p.pageIndex,
+          footer,
+          images: p.commands
+            .filter((c) => c.type === 'image')
+            .map((c) => (c.type === 'image' ? { id: c.id, opacity: c.opacity } : null)),
+          bodyRuns: p.commands
+            .filter((c) => c.type === 'text-run' && c.role === 'body')
+            .map((c) =>
+              c.type === 'text-run'
+                ? {
+                    text: c.text,
+                    x: Math.round(c.x * 10) / 10,
+                    y: Math.round(c.y * 10) / 10,
+                    ...(c.rotationRad
+                      ? { rotDeg: Math.round((c.rotationRad * 180) / Math.PI) }
+                      : {}),
+                    ...(c.scaleX ? { scaleX: c.scaleX } : {}),
+                  }
+                : null,
+            ),
+        };
+      }),
+    };
+
+    expect(verticalSummary.pageCount).toBe(1);
+    expect(verticalSummary).toMatchSnapshot();
   });
 });
