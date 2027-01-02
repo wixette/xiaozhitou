@@ -39,8 +39,9 @@ export function collectTemplateFontRequests(
   customFonts?: Readonly<Record<string, FontMetadata>>,
 ): FontLoadRequest[] {
   const layout = template.layouts[aspectRatio];
+  const pagePatternChars = template.pageNumber?.pattern ?? '';
   const uniqueAll = extractUniqueChars(
-    `${titleText}${bodyText}0123456789/IVXLCDM一二三四五六七八九十`,
+    `${titleText}${bodyText}0123456789/IVXLCDM零一二三四五六七八九十百第页共，${pagePatternChars}`,
   );
   const sample = uniqueAll.length > 0 ? uniqueAll : '小纸头Aa';
 

@@ -78,7 +78,7 @@ function toRoman(num: number): string {
   return out;
 }
 
-function toChineseNumeral(num: number): string {
+export function toChineseNumeral(num: number): string {
   const digits = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
   const n = Math.max(1, Math.floor(num));
   if (n < 10) return digits[n] as string;
@@ -87,6 +87,15 @@ function toChineseNumeral(num: number): string {
     const tens = Math.floor(n / 10);
     const ones = n % 10;
     return `${digits[tens] as string}十${ones === 0 ? '' : (digits[ones] as string)}`;
+  }
+  if (n < 1000) {
+    const hundreds = Math.floor(n / 100);
+    const rem = n % 100;
+    if (rem === 0) return `${digits[hundreds] as string}百`;
+    if (rem < 10) return `${digits[hundreds] as string}百零${digits[rem] as string}`;
+    const tens = Math.floor(rem / 10);
+    const ones = rem % 10;
+    return `${digits[hundreds] as string}百${digits[tens] as string}十${ones === 0 ? '' : (digits[ones] as string)}`;
   }
   return String(n);
 }
@@ -107,13 +116,18 @@ export function formatPageNumber(
   totalPages: number,
   format: PageNumberSpec['format'],
   numeral: PageNumberNumeral = 'arabic',
+  pattern?: string,
 ): string {
   const currentStr = formatSinglePageNumber(pageIndex + 1, numeral);
-  if (format === 'current-total') {
-    const totalStr = formatSinglePageNumber(totalPages, numeral);
-    return `${currentStr} / ${totalStr}`;
-  }
-  return currentStr;
+  const totalStr = formatSinglePageNumber(totalPages, numeral);
+  const resolvedPattern =
+    pattern ??
+    (format === 'current-total'
+      ? numeral === 'chinese'
+        ? '第{current}页，共{total}页'
+        : '{current} / {total}'
+      : '{current}');
+  return resolvedPattern.replaceAll('{current}', currentStr).replaceAll('{total}', totalStr);
 }
 
 export function computePatternClipOutRects(
@@ -847,7 +861,7 @@ export function layoutDocument(input: LayoutDocumentInput): DocumentRenderIR {
     // Footer page number (0 or 1)
     if (template.pageNumber?.enabled) {
       const pn = template.pageNumber;
-      const label = formatPageNumber(pageIndex, totalPages, pn.format, pn.numeral);
+      const label = formatPageNumber(pageIndex, totalPages, pn.format, pn.numeral, pn.pattern);
       const pnLines = breaker.breakParagraph(label, preset.logical.width, pn.style, {
         cjkLatinGapEm: 0,
         kinsoku: false,

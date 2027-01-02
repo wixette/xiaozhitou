@@ -270,10 +270,17 @@ export type PageNumberNumeral = 'arabic' | 'roman' | 'chinese';
 
 export interface PageNumberSpec {
   readonly enabled: boolean;
-  /** Whether to show only current page or "current / total" */
+  /** Whether to show only current page or current + total */
   readonly format: PageNumberFormat;
   /** Numeral system (defaults to 'arabic') */
   readonly numeral?: PageNumberNumeral;
+  /**
+   * Optional display template supporting `{current}` and `{total}` placeholders.
+   * Defaults when omitted:
+   * - arabic / roman: `"{current}"` (current) or `"{current} / {total}"` (current-total)
+   * - chinese: `"{current}"` (current) or `"第{current}页，共{total}页"` (current-total)
+   */
+  readonly pattern?: string;
   readonly align: 'left' | 'center' | 'right';
   readonly offsetY: number;
   readonly style: TextRenderStyle;

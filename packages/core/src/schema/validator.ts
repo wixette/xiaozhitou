@@ -1223,6 +1223,18 @@ export function validateTemplateSchema(input: unknown): ValidationResult<Templat
           message: 'pageNumber.numeral must be "arabic", "roman", or "chinese".',
         });
       }
+      if (
+        input.pageNumber.pattern !== undefined &&
+        (typeof input.pageNumber.pattern !== 'string' ||
+          input.pageNumber.pattern.trim().length === 0 ||
+          input.pageNumber.pattern.length > 32)
+      ) {
+        errors.push({
+          path: 'pageNumber.pattern',
+          code: 'INVALID_PAGE_NUMBER_PATTERN',
+          message: 'pageNumber.pattern must be a non-empty string up to 32 characters.',
+        });
+      }
       validateTextStyle(
         input.pageNumber.style,
         'pageNumber.style',

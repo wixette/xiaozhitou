@@ -50,6 +50,7 @@ type PageNumberOverride =
   | 'current-total:roman'
   | 'current:arabic'
   | 'current:chinese'
+  | 'current:chinese:di-ye'
   | 'current:roman'
   | 'off';
 
@@ -110,9 +111,23 @@ function buildEffectiveTemplate(
   if (pageNumberMode !== 'default' && tpl.pageNumber) {
     if (pageNumberMode === 'off') {
       tpl = { ...tpl, pageNumber: { ...tpl.pageNumber, enabled: false } };
+    } else if (pageNumberMode === 'current:chinese:di-ye') {
+      tpl = {
+        ...tpl,
+        pageNumber: {
+          ...tpl.pageNumber,
+          enabled: true,
+          format: 'current',
+          numeral: 'chinese',
+          pattern: '第{current}页',
+        },
+      };
     } else {
       const [format, numeral] = pageNumberMode.split(':') as [PageNumberFormat, PageNumberNumeral];
-      tpl = { ...tpl, pageNumber: { ...tpl.pageNumber, enabled: true, format, numeral } };
+      tpl = {
+        ...tpl,
+        pageNumber: { ...tpl.pageNumber, enabled: true, format, numeral, pattern: undefined },
+      };
     }
   }
 
@@ -307,14 +322,15 @@ app.innerHTML = `
           </div>
 
           <div class="field">
-            <label for="page-number-select">页码样式（格式 × 数制）</label>
+            <label for="page-number-select">页码样式（格式 × 数制 × 模板）</label>
             <select id="page-number-select">
-              <option value="default">遵循模板默认（杂志 1 / 2 · 横线本 一 / 二）</option>
-              <option value="current-total:chinese">当前 / 总页 · 中文（一 / 二）</option>
+              <option value="default">遵循模板默认（杂志 1 / 2 · 横线本 第一页，共二页）</option>
+              <option value="current-total:chinese">当前 / 总页 · 中文（第一页，共二页）</option>
+              <option value="current:chinese:di-ye">仅当前页 · 中文稿纸（第一页）</option>
+              <option value="current:chinese">仅当前页 · 中文简式（一）</option>
               <option value="current-total:arabic">当前 / 总页 · 阿拉伯（1 / 2）</option>
-              <option value="current-total:roman">当前 / 总页 · 罗马（I / II）</option>
-              <option value="current:chinese">仅当前页 · 中文（一）</option>
               <option value="current:arabic">仅当前页 · 阿拉伯（1）</option>
+              <option value="current-total:roman">当前 / 总页 · 罗马（I / II）</option>
               <option value="current:roman">仅当前页 · 罗马（I）</option>
               <option value="off">隐藏页码</option>
             </select>

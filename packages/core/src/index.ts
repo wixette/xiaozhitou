@@ -45,6 +45,7 @@ export {
   layoutDocument,
   type PaginateOptions,
   paginateParagraphs,
+  toChineseNumeral,
 } from './layout/paginator.js';
 export { canUsePretextInRuntime, PretextHorizontalBreaker } from './layout/pretext-breaker.js';
 export type {

@@ -338,7 +338,13 @@ describe('validateTemplateSchema', () => {
         cjkFontId: 'bad',
         latinFontId: 'bad',
       },
-      pageNumber: { enabled: true, format: 'bad-fmt', numeral: 'bad-num', style: 'not-an-object' },
+      pageNumber: {
+        enabled: true,
+        format: 'bad-fmt',
+        numeral: 'bad-num',
+        pattern: '   ',
+        style: 'not-an-object',
+      },
       layouts: 'not-an-object',
     });
     expect(res1.ok).toBe(false);
@@ -359,6 +365,7 @@ describe('validateTemplateSchema', () => {
       expect(codes).toContain('INVALID_TEXT_STYLE');
       expect(codes).toContain('INVALID_PAGE_NUMBER_FORMAT');
       expect(codes).toContain('INVALID_PAGE_NUMBER_NUMERAL');
+      expect(codes).toContain('INVALID_PAGE_NUMBER_PATTERN');
       expect(codes).toContain('INVALID_LAYOUTS');
     }
 
