@@ -1,5 +1,161 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`PageRenderIR deterministic snapshots for wrap, skip, and overlay (v0.0.3) > matches manuscript grid pagination snapshot with English cross-cell, hanging punct and last-page stamp cutout 1`] = `
+{
+  "aspectRatio": "3:4",
+  "pageCount": 2,
+  "pages": [
+    {
+      "bodyRows": [
+        {
+          "maxX": 508.1,
+          "minX": 109,
+          "text": "一二三四五六七八九十甲乙丙》，",
+          "y": 140.5,
+        },
+        {
+          "maxX": 379,
+          "minX": 49,
+          "text": "中文稿纸遇到英文专有名词",
+          "y": 180.5,
+        },
+        {
+          "maxX": 227.7,
+          "minX": 59.5,
+          "text": "TypeScriptPretext",
+          "y": 220.3,
+        },
+        {
+          "maxX": 469,
+          "minX": 199,
+          "text": "与时跨格连续排",
+          "y": 220.5,
+        },
+        {
+          "maxX": 469,
+          "minX": 49,
+          "text": "版——不拆散单词，也不留尴尬竖",
+          "y": 260.5,
+        },
+        {
+          "maxX": 79,
+          "minX": 49,
+          "text": "线。",
+          "y": 300.5,
+        },
+        {
+          "maxX": 439,
+          "minX": 109,
+          "text": "第二段首行自动空两格：在",
+          "y": 340.5,
+        },
+        {
+          "maxX": 467.9,
+          "minX": 56.9,
+          "text": "3:41513",
+          "y": 380.3,
+        },
+        {
+          "maxX": 439,
+          "minX": 109,
+          "text": "原稿纸上，每行格、每页",
+          "y": 380.5,
+        },
+        {
+          "maxX": 469,
+          "minX": 49,
+          "text": "行，尾页右下角自动为红泥印章留",
+          "y": 420.5,
+        },
+        {
+          "maxX": 469,
+          "minX": 49,
+          "text": "出整数网格块，页脚以「第",
+          "y": 460.5,
+        },
+        {
+          "maxX": 144,
+          "minX": 84,
+          "text": "3×3",
+          "y": 460.3,
+        },
+        {
+          "maxX": 379,
+          "minX": 49,
+          "text": "一页，共二页」自然收尾。",
+          "y": 500.5,
+        },
+        {
+          "maxX": 469,
+          "minX": 109,
+          "text": "第三段测试跨页续排：当文字",
+          "y": 540.5,
+        },
+        {
+          "maxX": 469,
+          "minX": 49,
+          "text": "进入第二页时，顶部自然回收标题",
+          "y": 580.5,
+        },
+        {
+          "maxX": 469,
+          "minX": 49,
+          "text": "区空间（从行增至行），且底",
+          "y": 620.5,
+        },
+        {
+          "maxX": 317.9,
+          "minX": 197.9,
+          "text": "1314",
+          "y": 620.3,
+        },
+      ],
+      "footer": "第一页，共二页",
+      "gridSegmentCount": 226,
+      "images": [],
+      "pageIndex": 0,
+    },
+    {
+      "bodyRows": [
+        {
+          "maxX": 469,
+          "minX": 49,
+          "text": "部基线与右下角印章位置依然严丝",
+          "y": 100.5,
+        },
+        {
+          "maxX": 469,
+          "minX": 49,
+          "text": "合缝对齐，保证多图导出观感高度",
+          "y": 140.5,
+        },
+        {
+          "maxX": 109,
+          "minX": 49,
+          "text": "统一。",
+          "y": 180.5,
+        },
+      ],
+      "footer": "第二页，共二页",
+      "gridSegmentCount": 243,
+      "images": [
+        {
+          "id": "stamp-bottom-right",
+          "rect": {
+            "height": 90,
+            "width": 90,
+            "x": 405,
+            "y": 538,
+          },
+        },
+      ],
+      "pageIndex": 1,
+    },
+  ],
+  "templateId": "sample-manuscript-grid",
+}
+`;
+
 exports[`PageRenderIR deterministic snapshots for wrap, skip, and overlay (v0.0.3) > renders text over overlay foreground image without shrinking text width or clipping pattern 1`] = `
 {
   "aspectRatio": "3:4",

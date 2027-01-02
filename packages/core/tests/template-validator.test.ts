@@ -428,6 +428,7 @@ describe('validateTemplateSchema', () => {
         cellWidth: 0,
         cellHeight: -10,
         rowGap: -1,
+        firstLineIndentCells: -2,
         gridBorder: { color: '', width: 0 },
         punctuationHanging: true,
         englishCrossCell: true,
@@ -441,6 +442,7 @@ describe('validateTemplateSchema', () => {
       expect(codes).toContain('INVALID_GRID_COLS');
       expect(codes).toContain('INVALID_GRID_CELL_SIZE');
       expect(codes).toContain('INVALID_GRID_ROW_GAP');
+      expect(codes).toContain('INVALID_GRID_INDENT');
       expect(codes).toContain('INVALID_GRID_BORDER');
     }
 
