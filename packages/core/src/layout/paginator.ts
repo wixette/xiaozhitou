@@ -406,21 +406,25 @@ export function layoutDocument(input: LayoutDocumentInput): DocumentRenderIR {
 
   const firstLineIndentPx = (horizontalCfg.firstLineIndentEm ?? 0) * template.bodyStyle.fontSize;
 
-  // Layout title lines (page 0)
+  // Layout title lines (page 0): visual style from top-level titleStyle, geometry/size from aspectLayout.title
   const titleTrimmed = input.title.trim();
+  const effectiveTitleStyle =
+    template.titleStyle && aspectLayout.title
+      ? {
+          ...template.titleStyle.style,
+          ...(aspectLayout.title.fontSize ? { fontSize: aspectLayout.title.fontSize } : {}),
+          ...(aspectLayout.title.lineHeight ? { lineHeight: aspectLayout.title.lineHeight } : {}),
+        }
+      : undefined;
+
   const titleLines =
-    aspectLayout.title && titleTrimmed.length > 0
-      ? breaker.breakParagraph(
-          titleTrimmed,
-          aspectLayout.title.bounds.width,
-          aspectLayout.title.style,
-          {
-            cjkLatinGapEm: horizontalCfg.clreq.cjkLatinGapEm,
-            kinsoku: horizontalCfg.clreq.kinsoku,
-            firstLineIndentPx: 0,
-            customFonts: input.customFonts,
-          },
-        )
+    effectiveTitleStyle && aspectLayout.title && titleTrimmed.length > 0
+      ? breaker.breakParagraph(titleTrimmed, aspectLayout.title.bounds.width, effectiveTitleStyle, {
+          cjkLatinGapEm: horizontalCfg.clreq.cjkLatinGapEm,
+          kinsoku: horizontalCfg.clreq.kinsoku,
+          firstLineIndentPx: 0,
+          customFonts: input.customFonts,
+        })
       : [];
 
   // Layout body paragraphs
@@ -457,15 +461,14 @@ export function layoutDocument(input: LayoutDocumentInput): DocumentRenderIR {
     // may punch clip-out rects into paper patterns (prevents phantom holes on unrendered images).
     const emittedForegroundImageIds = new Set<string>();
 
-    // Resolve paperPattern layer (with clip-out rects only for emitted non-overlay foreground images)
-    if (aspectLayout.paperPattern) {
-      const pp = aspectLayout.paperPattern;
+    // Resolve top-level paperPattern layer (with optional per-ratio paperPatternRegion override)
+    if (template.paperPattern) {
+      const pp = template.paperPattern;
       const region: Rect =
-        pp.region === 'canvas'
+        aspectLayout.paperPatternRegion ??
+        (pp.region === 'canvas'
           ? { x: 0, y: 0, width: preset.logical.width, height: preset.logical.height }
-          : pp.region === 'body'
-            ? builtPage.bodyRect
-            : pp.region;
+          : builtPage.bodyRect);
 
       const clipOutRects =
         pp.avoidForegroundImages !== false
@@ -487,24 +490,30 @@ export function layoutDocument(input: LayoutDocumentInput): DocumentRenderIR {
     }
 
     // Page 0 title
-    if (pageIndex === 0 && aspectLayout.title && titleLines.length > 0) {
-      const titleSpec = aspectLayout.title;
+    if (
+      pageIndex === 0 &&
+      template.titleStyle &&
+      effectiveTitleStyle &&
+      aspectLayout.title &&
+      titleLines.length > 0
+    ) {
+      const titleLayout = aspectLayout.title;
       const ascentRatio = 0.82;
-      let lineY = titleSpec.bounds.y + titleSpec.style.fontSize * ascentRatio;
+      let lineY = titleLayout.bounds.y + effectiveTitleStyle.fontSize * ascentRatio;
       for (const line of titleLines) {
         commands.push(
           ...buildAlignedRunsForLine(
             line,
-            titleSpec.bounds.x,
-            titleSpec.bounds.width,
+            titleLayout.bounds.x,
+            titleLayout.bounds.width,
             lineY,
-            titleSpec.align,
+            template.titleStyle.align,
             'title',
-            titleSpec.style.fill,
-            titleSpec.style.stroke,
+            effectiveTitleStyle.fill,
+            effectiveTitleStyle.stroke,
           ),
         );
-        lineY += titleSpec.style.lineHeight;
+        lineY += effectiveTitleStyle.lineHeight;
       }
     }
 

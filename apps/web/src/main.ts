@@ -445,8 +445,8 @@ function runSchemaValidation(rawJson: string): void {
   if (result.ok) {
     const tpl = result.value;
     const defaultLayout = tpl.layouts[tpl.defaultAspectRatio];
-    const patternSummary = defaultLayout?.paperPattern
-      ? `${defaultLayout.paperPattern.pattern.type}（区域: ${typeof defaultLayout.paperPattern.region === 'string' ? defaultLayout.paperPattern.region : 'custom rect'}，避让前景图: ${defaultLayout.paperPattern.avoidForegroundImages !== false ? '是' : '否'}）`
+    const patternSummary = tpl.paperPattern
+      ? `${tpl.paperPattern.pattern.type}（默认区域: ${tpl.paperPattern.region}${defaultLayout?.paperPatternRegion ? ' + 比例自定义 Rect' : ''}，避让前景图: ${tpl.paperPattern.avoidForegroundImages !== false ? '是' : '否'}）`
       : '无';
     validationOutputEl.innerHTML = `
       <div class="status pass">校验通过（TemplateSchema v${tpl.schemaVersion}）</div>

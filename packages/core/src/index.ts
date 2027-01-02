@@ -67,6 +67,7 @@ export {
 } from './renderer/exporter.js';
 export type {
   AspectRatioLayoutSpec,
+  AspectTitleLayout,
   BackgroundSpec,
   BodyLayoutConfig,
   CurveTitleConfig,
@@ -75,6 +76,7 @@ export type {
   ForegroundInteraction,
   GridBodyLayout,
   GridCutout,
+  GridDimensions,
   HorizontalBodyLayout,
   ImageFitMode,
   ImagePosition,
@@ -92,14 +94,15 @@ export type {
   Rect,
   TemplateFontsConfig,
   TemplateSchema,
+  TemplateTitleStyle,
   TextRenderStyle,
   TextStrokeStyle,
-  TitleSpec,
   VerticalBodyLayout,
   VerticalEnglishOrientation,
   VerticalPunctuationStyle,
 } from './schema/template.js';
 export {
+  resolveGridDimensions,
   type ValidationIssue,
   type ValidationResult,
   validateTemplateSchema,

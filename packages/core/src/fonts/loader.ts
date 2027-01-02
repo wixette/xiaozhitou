@@ -54,7 +54,15 @@ export function collectTemplateFontRequests(
   };
 
   addStyle(template.bodyStyle);
-  addStyle(layout?.title?.style);
+  if (template.titleStyle) {
+    const titleLayout = layout?.title;
+    const effectiveTitleStyle: TextRenderStyle = {
+      ...template.titleStyle.style,
+      ...(titleLayout?.fontSize ? { fontSize: titleLayout.fontSize } : {}),
+      ...(titleLayout?.lineHeight ? { lineHeight: titleLayout.lineHeight } : {}),
+    };
+    addStyle(effectiveTitleStyle);
+  }
   if (template.pageNumber?.enabled) {
     addStyle(template.pageNumber.style);
   }

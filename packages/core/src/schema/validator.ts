@@ -5,9 +5,12 @@ import type {
   AspectRatioLayoutSpec,
   BodyLayoutConfig,
   ForegroundImageSpec,
+  GridBodyLayout,
+  GridDimensions,
   PaperPatternSpec,
   Rect,
   TemplateSchema,
+  TemplateTitleStyle,
   TextRenderStyle,
 } from './template.js';
 
@@ -55,6 +58,28 @@ function isValidPaddingObject(value: unknown): boolean {
     isNonNegativeNumber(value.bottom) &&
     isNonNegativeNumber(value.left)
   );
+}
+
+/**
+ * Resolves the effective manuscript grid (rows, cols) for a given aspect ratio layout:
+ * prefers per-ratio gridDimensions, then top-level bodyLayout.rows/cols, then auto-fit from bodyBounds.
+ */
+export function resolveGridDimensions(
+  gridLayout: GridBodyLayout,
+  bodyBounds: Rect,
+  perRatioOverride?: GridDimensions,
+): GridDimensions {
+  const autoCols = Math.max(1, Math.floor(bodyBounds.width / gridLayout.cellWidth));
+  const autoRows = Math.max(
+    1,
+    Math.floor(
+      (bodyBounds.height + gridLayout.rowGap) / (gridLayout.cellHeight + gridLayout.rowGap),
+    ),
+  );
+  return {
+    rows: perRatioOverride?.rows ?? gridLayout.rows ?? autoRows,
+    cols: perRatioOverride?.cols ?? gridLayout.cols ?? autoCols,
+  };
 }
 
 function validateRect(
@@ -184,12 +209,10 @@ function validateTextStyle(
 function validatePaperPattern(
   spec: unknown,
   path: string,
-  bodyLayout: BodyLayoutConfig,
-  canvasWidth: number,
-  canvasHeight: number,
+  bodyLayout: BodyLayoutConfig | undefined,
   errors: ValidationIssue[],
 ): spec is PaperPatternSpec {
-  if (bodyLayout.mode === 'grid') {
+  if (bodyLayout?.mode === 'grid') {
     errors.push({
       path,
       code: 'PAPER_PATTERN_IN_GRID_MODE',
@@ -209,7 +232,12 @@ function validatePaperPattern(
   }
 
   if (spec.region !== 'body' && spec.region !== 'canvas') {
-    validateRect(spec.region, `${path}.region`, canvasWidth, canvasHeight, errors);
+    errors.push({
+      path: `${path}.region`,
+      code: 'INVALID_PATTERN_REGION',
+      message:
+        'Top-level paperPattern.region must be "body" or "canvas" (use layouts[ratio].paperPatternRegion for per-ratio custom Rect).',
+    });
   }
 
   if (spec.avoidForegroundImages !== undefined && typeof spec.avoidForegroundImages !== 'boolean') {
@@ -371,6 +399,7 @@ function validateForegroundImage(
   path: string,
   bodyLayout: BodyLayoutConfig,
   bodyBounds: Rect | undefined,
+  effectiveGridDims: GridDimensions | undefined,
   canvasWidth: number,
   canvasHeight: number,
   errors: ValidationIssue[],
@@ -511,7 +540,6 @@ function validateForegroundImage(
       const rect = img.renderRect as Rect;
       const leftGap = rect.x - bodyBounds.x;
       const rightGap = bodyBounds.x + bodyBounds.width - (rect.x + rect.width);
-      // Allow small visual inset up to 10% of body width on the anchored side; reject centered splitters.
       const maxAnchoredInset = bodyBounds.width * 0.1;
 
       if (img.wrapSide === 'left' && leftGap > maxAnchoredInset) {
@@ -541,6 +569,7 @@ function validateForegroundImage(
         message: 'gridCutout is only valid when bodyLayout.mode is "grid".',
       });
     } else if (
+      !effectiveGridDims ||
       !isRecord(img.gridCutout) ||
       !Number.isInteger(img.gridCutout.row) ||
       !Number.isInteger(img.gridCutout.col) ||
@@ -550,13 +579,14 @@ function validateForegroundImage(
       (img.gridCutout.col as number) < 0 ||
       (img.gridCutout.rowSpan as number) <= 0 ||
       (img.gridCutout.colSpan as number) <= 0 ||
-      (img.gridCutout.row as number) + (img.gridCutout.rowSpan as number) > bodyLayout.rows ||
-      (img.gridCutout.col as number) + (img.gridCutout.colSpan as number) > bodyLayout.cols
+      (img.gridCutout.row as number) + (img.gridCutout.rowSpan as number) >
+        effectiveGridDims.rows ||
+      (img.gridCutout.col as number) + (img.gridCutout.colSpan as number) > effectiveGridDims.cols
     ) {
       errors.push({
         path: `${path}.gridCutout`,
         code: 'INVALID_GRID_CUTOUT',
-        message: 'gridCutout must be integer cell coordinates within grid rows and cols.',
+        message: 'gridCutout must be integer cell coordinates within effective grid rows and cols.',
       });
     }
   }
@@ -568,8 +598,8 @@ function validateAspectLayout(
   ratio: AspectRatioId,
   layout: unknown,
   bodyLayout: BodyLayoutConfig,
-  declaredCjk: ReadonlySet<string>,
-  declaredLatin: ReadonlySet<string>,
+  titleStyle: TemplateTitleStyle | undefined,
+  hasTopLevelPaperPattern: boolean,
   errors: ValidationIssue[],
 ): layout is AspectRatioLayoutSpec {
   const path = `layouts["${ratio}"]`;
@@ -609,41 +639,89 @@ function validateAspectLayout(
     });
   }
 
-  if (layout.paperPattern !== undefined) {
-    validatePaperPattern(
-      layout.paperPattern,
-      `${path}.paperPattern`,
-      bodyLayout,
-      canvasWidth,
-      canvasHeight,
-      errors,
-    );
+  // Optional per-ratio paperPatternRegion override
+  if (layout.paperPatternRegion !== undefined) {
+    if (!hasTopLevelPaperPattern) {
+      errors.push({
+        path: `${path}.paperPatternRegion`,
+        code: 'ORPHAN_PATTERN_REGION',
+        message: 'paperPatternRegion requires top-level template.paperPattern to be defined.',
+      });
+    } else {
+      validateRect(
+        layout.paperPatternRegion,
+        `${path}.paperPatternRegion`,
+        canvasWidth,
+        canvasHeight,
+        errors,
+      );
+    }
   }
 
+  // Optional per-ratio gridDimensions override
+  let perRatioGridDims: GridDimensions | undefined;
+  if (layout.gridDimensions !== undefined) {
+    if (bodyLayout.mode !== 'grid') {
+      errors.push({
+        path: `${path}.gridDimensions`,
+        code: 'GRID_DIMENSIONS_IN_NON_GRID_MODE',
+        message: 'gridDimensions is only valid when bodyLayout.mode is "grid".',
+      });
+    } else if (
+      !isRecord(layout.gridDimensions) ||
+      !Number.isInteger(layout.gridDimensions.rows) ||
+      (layout.gridDimensions.rows as number) < 1 ||
+      !Number.isInteger(layout.gridDimensions.cols) ||
+      (layout.gridDimensions.cols as number) < 1
+    ) {
+      errors.push({
+        path: `${path}.gridDimensions`,
+        code: 'INVALID_GRID_DIMENSIONS',
+        message: 'gridDimensions requires positive integer rows and cols.',
+      });
+    } else {
+      perRatioGridDims = {
+        rows: layout.gridDimensions.rows as number,
+        cols: layout.gridDimensions.cols as number,
+      };
+    }
+  }
+
+  // Per-ratio title geometry (visual style comes from top-level titleStyle)
   if (layout.title !== undefined) {
     const titlePath = `${path}.title`;
+    if (!titleStyle) {
+      errors.push({
+        path: titlePath,
+        code: 'MISSING_TOP_LEVEL_TITLE_STYLE',
+        message:
+          'layouts[ratio].title requires top-level template.titleStyle to define visual style.',
+      });
+    }
     if (!isRecord(layout.title)) {
       errors.push({ path: titlePath, code: 'INVALID_TITLE', message: 'title must be an object.' });
     } else {
-      validateTextStyle(
-        layout.title.style,
-        `${titlePath}.style`,
-        declaredCjk,
-        declaredLatin,
-        errors,
-      );
-      if (
-        layout.title.align !== 'left' &&
-        layout.title.align !== 'center' &&
-        layout.title.align !== 'right'
-      ) {
+      validateRect(layout.title.bounds, `${titlePath}.bounds`, canvasWidth, canvasHeight, errors);
+
+      if (layout.title.fontSize !== undefined && !isPositiveNumber(layout.title.fontSize)) {
         errors.push({
-          path: `${titlePath}.align`,
-          code: 'INVALID_TITLE_ALIGN',
-          message: 'title.align must be left, center, or right.',
+          path: `${titlePath}.fontSize`,
+          code: 'INVALID_FONT_SIZE',
+          message: 'title.fontSize override must be a positive number.',
         });
       }
-      validateRect(layout.title.bounds, `${titlePath}.bounds`, canvasWidth, canvasHeight, errors);
+
+      if (layout.title.lineHeight !== undefined && !isPositiveNumber(layout.title.lineHeight)) {
+        errors.push({
+          path: `${titlePath}.lineHeight`,
+          code: 'INVALID_LINE_HEIGHT',
+          message: 'title.lineHeight override must be a positive number.',
+        });
+      }
+
+      const effectiveTitleFontSize = isPositiveNumber(layout.title.fontSize)
+        ? layout.title.fontSize
+        : titleStyle?.style.fontSize;
 
       if (layout.title.curve !== undefined) {
         const curvePath = `${titlePath}.curve`;
@@ -664,17 +742,15 @@ function validateAspectLayout(
               message: 'title.curve.path must be a valid SVG path string starting with M/m.',
             });
           }
-          const titleFontSize = isRecord(layout.title.style)
-            ? layout.title.style.fontSize
-            : undefined;
           if (
             !isPositiveNumber(layout.title.curve.minFontSize) ||
-            (isPositiveNumber(titleFontSize) && layout.title.curve.minFontSize > titleFontSize)
+            (isPositiveNumber(effectiveTitleFontSize) &&
+              layout.title.curve.minFontSize > effectiveTitleFontSize)
           ) {
             errors.push({
               path: `${curvePath}.minFontSize`,
               code: 'INVALID_CURVE_MIN_FONT_SIZE',
-              message: 'title.curve.minFontSize must be positive and <= title.style.fontSize.',
+              message: 'title.curve.minFontSize must be positive and <= effective title fontSize.',
             });
           }
           if (typeof layout.title.curve.fallbackToStraight !== 'boolean') {
@@ -688,6 +764,11 @@ function validateAspectLayout(
       }
     }
   }
+
+  const effectiveGridDims =
+    bodyLayout.mode === 'grid' && bodyBoundsValid && isPositiveNumber(bodyLayout.cellWidth)
+      ? resolveGridDimensions(bodyLayout, layout.bodyBounds as Rect, perRatioGridDims)
+      : undefined;
 
   if (!Array.isArray(layout.foregroundImages)) {
     errors.push({
@@ -704,6 +785,7 @@ function validateAspectLayout(
         `${path}.foregroundImages[${index}]`,
         bodyLayout,
         validBounds,
+        effectiveGridDims,
         canvasWidth,
         canvasHeight,
         errors,
@@ -905,6 +987,38 @@ export function validateTemplateSchema(input: unknown): ValidationResult<Templat
     });
   }
 
+  // Optional top-level titleStyle
+  let parsedTitleStyle: TemplateTitleStyle | undefined;
+  if (input.titleStyle !== undefined) {
+    if (!isRecord(input.titleStyle)) {
+      errors.push({
+        path: 'titleStyle',
+        code: 'INVALID_TITLE_STYLE',
+        message: 'titleStyle must be an object.',
+      });
+    } else {
+      validateTextStyle(
+        input.titleStyle.style,
+        'titleStyle.style',
+        declaredCjk,
+        declaredLatin,
+        errors,
+      );
+      if (
+        input.titleStyle.align !== 'left' &&
+        input.titleStyle.align !== 'center' &&
+        input.titleStyle.align !== 'right'
+      ) {
+        errors.push({
+          path: 'titleStyle.align',
+          code: 'INVALID_TITLE_ALIGN',
+          message: 'titleStyle.align must be left, center, or right.',
+        });
+      }
+      parsedTitleStyle = input.titleStyle as unknown as TemplateTitleStyle;
+    }
+  }
+
   // Body style
   validateTextStyle(input.bodyStyle, 'bodyStyle', declaredCjk, declaredLatin, errors);
 
@@ -950,18 +1064,24 @@ export function validateTemplateSchema(input: unknown): ValidationResult<Templat
     }
     parsedBodyLayout = input.bodyLayout as unknown as BodyLayoutConfig;
   } else if (input.bodyLayout.mode === 'grid') {
-    if (!Number.isInteger(input.bodyLayout.rows) || (input.bodyLayout.rows as number) < 1) {
+    if (
+      input.bodyLayout.rows !== undefined &&
+      (!Number.isInteger(input.bodyLayout.rows) || (input.bodyLayout.rows as number) < 1)
+    ) {
       errors.push({
         path: 'bodyLayout.rows',
         code: 'INVALID_GRID_ROWS',
-        message: 'grid rows must be a positive integer.',
+        message: 'grid rows must be a positive integer when specified.',
       });
     }
-    if (!Number.isInteger(input.bodyLayout.cols) || (input.bodyLayout.cols as number) < 1) {
+    if (
+      input.bodyLayout.cols !== undefined &&
+      (!Number.isInteger(input.bodyLayout.cols) || (input.bodyLayout.cols as number) < 1)
+    ) {
       errors.push({
         path: 'bodyLayout.cols',
         code: 'INVALID_GRID_COLS',
-        message: 'grid cols must be a positive integer.',
+        message: 'grid cols must be a positive integer when specified.',
       });
     }
     if (
@@ -1037,6 +1157,12 @@ export function validateTemplateSchema(input: unknown): ValidationResult<Templat
     });
   }
 
+  // Optional top-level paperPattern (validated after bodyLayout so grid conflict is caught globally)
+  const hasTopLevelPaperPattern = input.paperPattern !== undefined;
+  if (hasTopLevelPaperPattern) {
+    validatePaperPattern(input.paperPattern, 'paperPattern', parsedBodyLayout, errors);
+  }
+
   // Pagination (ADR-006)
   if (!isRecord(input.pagination)) {
     errors.push({
@@ -1088,7 +1214,7 @@ export function validateTemplateSchema(input: unknown): ValidationResult<Templat
     }
   }
 
-  // Per-ratio layouts
+  // Per-ratio geometric layouts
   if (!isRecord(input.layouts)) {
     errors.push({
       path: 'layouts',
@@ -1112,8 +1238,8 @@ export function validateTemplateSchema(input: unknown): ValidationResult<Templat
         ratio,
         input.layouts[ratio],
         parsedBodyLayout,
-        declaredCjk,
-        declaredLatin,
+        parsedTitleStyle,
+        hasTopLevelPaperPattern,
         errors,
       );
     }
