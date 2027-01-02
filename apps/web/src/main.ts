@@ -33,7 +33,10 @@ import {
   SAMPLE_MANUSCRIPT_GRID,
   SAMPLE_NOTEBOOK_RULED,
   SAMPLE_TEMPLATES,
+  SAMPLE_VERTICAL_POETRY,
   type TemplateSchema,
+  type VerticalEnglishOrientation,
+  type VerticalPunctuationStyle,
   validateTemplateSchema,
 } from '@xiaozhitou/core';
 import './style.css';
@@ -42,11 +45,13 @@ const STUDIO_TEMPLATES: readonly TemplateSchema[] = [
   SAMPLE_EDITORIAL_HORIZONTAL,
   SAMPLE_NOTEBOOK_RULED,
   SAMPLE_MANUSCRIPT_GRID,
+  SAMPLE_VERTICAL_POETRY,
 ];
 
 type ImageModeOverride = 'default' | 'wrap' | 'wrap-circle' | 'skip' | 'overlay' | 'none';
 type GridEnglishOverride = 'cross-hide' | 'cross-show' | 'char-by-char';
 type GridStampMode = 'cutout' | 'overlay' | 'none';
+type VerticalImageMode = 'overlay' | 'skip-col' | 'none';
 type PageNumberOverride =
   | 'default'
   | 'current-total:arabic'
@@ -80,6 +85,23 @@ const GRID_DEMO_BODY = `一二三四五六七八九十甲乙丙》，中文原�
 在方格里写英文专有名词如 TypeScript、Canvas、Pretext 或 xiaozhitou（v0.0.4）时，单词按实测宽度连续跨格排布并自动隐藏内部竖线——既不断词，也不被竖格线劈成碎片……
 
 如果遇到极长英文词如 Supercalifragilisticexpialidocious，引擎会按行宽优雅切分，绝不冲出方格边框；翻到尾页时，右下角 3×3 整数网格块自动留空，红泥印章「小纸头印」稳稳落款，页脚则以自然中文显示「第一页，共二页」。`;
+
+const VERTICAL_DEMO_TITLE = '月白詩箋 · 豎排雅集';
+const VERTICAL_DEMO_BODY = `《靜夜思》——李白
+床前明月光，
+疑是地上霜。
+舉頭望明月，
+低頭思故鄉。
+
+《春曉》——孟浩然
+春眠不覺曉，
+處處聞啼鳥。
+夜來風雨聲，
+花落知多少。
+
+乙巳 2026 「小紙頭」
+AI 與 TypeScript 詩箋！
+No.1 豎排英文測試……`;
 
 function escapeHtml(text: string): string {
   return text
@@ -117,12 +139,20 @@ interface GridStudioOverrides {
   readonly stampMode: GridStampMode;
 }
 
+interface VerticalStudioOverrides {
+  readonly englishOrientation: VerticalEnglishOrientation;
+  readonly punctuationStyle: VerticalPunctuationStyle;
+  readonly poetryAlign: 'top' | 'center';
+  readonly imageMode: VerticalImageMode;
+}
+
 function buildEffectiveTemplate(
   base: TemplateSchema,
   ratio: AspectRatioId,
   imageMode: ImageModeOverride,
   pageNumberMode: PageNumberOverride,
   gridOverrides: GridStudioOverrides,
+  verticalOverrides: VerticalStudioOverrides,
 ): TemplateSchema {
   let tpl: TemplateSchema = structuredClone(base);
 
@@ -174,6 +204,53 @@ function buildEffectiveTemplate(
               gridCutout: undefined,
               opacity: 0.45,
               zIndex: 120,
+            },
+          ],
+        };
+      }
+    }
+    return tpl;
+  }
+
+  if (tpl.bodyLayout.mode === 'vertical') {
+    const verticalLayout = tpl.bodyLayout;
+    tpl = {
+      ...tpl,
+      bodyLayout: {
+        ...verticalLayout,
+        englishOrientation: verticalOverrides.englishOrientation,
+        punctuationStyle: verticalOverrides.punctuationStyle,
+        poetryAlign: verticalOverrides.poetryAlign,
+      },
+    };
+    const aspect = tpl.layouts[ratio];
+    if (aspect) {
+      if (verticalOverrides.imageMode === 'none') {
+        tpl.layouts[ratio] = { ...aspect, foregroundImages: [] };
+      } else if (verticalOverrides.imageMode === 'skip-col') {
+        const colStep = tpl.bodyStyle.lineHeight + verticalLayout.columnGap;
+        const rightEdge = aspect.bodyBounds.x + aspect.bodyBounds.width;
+        const skipWidth = colStep * 2 - 12;
+        const skipX = rightEdge - colStep * 5 + 6;
+        tpl.layouts[ratio] = {
+          ...aspect,
+          foregroundImages: [
+            {
+              id: 'vertical-skip-botanical',
+              source: { type: 'single', src: '/assets/samples/editorial-botanical.svg' },
+              pageScope: 'first',
+              renderRect: {
+                x: skipX,
+                y: aspect.bodyBounds.y + 40,
+                width: skipWidth,
+                height: Math.min(280, aspect.bodyBounds.height - 80),
+              },
+              fit: 'cover',
+              borderRadius: 8,
+              interaction: 'skip',
+              margin: 4,
+              opacity: 0.92,
+              zIndex: 10,
             },
           ],
         };
@@ -327,8 +404,8 @@ app.innerHTML = `
   <main class="container">
     <header>
       <div>
-        <h1>小纸头 <span class="badge">v0.0.4</span></h1>
-        <p class="subtitle">中文原稿用纸（英文跨格 / 标点挂出 / 印章扣图）· 横排单侧绕图 · CLREQ 中文排版微调</p>
+        <h1>小纸头 <span class="badge">v0.0.5</span></h1>
+        <p class="subtitle">繁中豎排古詩（vertical-rl / 縱中橫 / 標點映射）· 中文原稿用纸 · 横排单侧绕图</p>
       </div>
       <nav class="tabs" aria-label="视图切换">
         <button type="button" id="tab-studio" class="active">卡片排版预览与导出</button>
@@ -341,7 +418,7 @@ app.innerHTML = `
         <div class="card">
           <h2>排版设置</h2>
           <div class="field">
-            <label>模板（横排图文 · 横线本 · 原稿用纸）</label>
+            <label>模板（横排图文 · 横线本 · 原稿纸 · 竖排古诗）</label>
             <div class="btn-group" id="mvp-template-buttons"></div>
           </div>
 
@@ -384,6 +461,38 @@ app.innerHTML = `
               <div class="btn-group" id="grid-toggle-buttons">
                 <button type="button" id="grid-indent-btn" class="active">首行空两格</button>
                 <button type="button" id="grid-hanging-btn" class="active">行尾标点挂出</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="vertical-options-group" class="hidden">
+            <div class="field">
+              <label for="vertical-english-select">竖排英文朝向（v0.0.5 ADR-006）</label>
+              <select id="vertical-english-select">
+                <option value="tate-chu-yoko">自动纵中横（1~4位数字/缩写）+ 长词 90° 侧排</option>
+                <option value="sideways">标准 90° 侧排（全部英文沿列向下）</option>
+                <option value="upright">全正立堆叠（装饰短句选项）</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="vertical-punct-select">竖排标点地区风格</label>
+              <select id="vertical-punct-select">
+                <option value="traditional-center">繁中居中（台湾/港澳习惯）</option>
+                <option value="mainland">大陆右上（，。、 偏右上角）</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="vertical-image-select">竖排前景配图模式</label>
+              <select id="vertical-image-select">
+                <option value="overlay">底部淡墨远山覆盖（overlay）</option>
+                <option value="skip-col">跳过整列插画（skip column）</option>
+                <option value="none">隐藏前景图</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>诗歌列对齐</label>
+              <div class="btn-group">
+                <button type="button" id="vertical-align-btn">诗行纵向居中</button>
               </div>
             </div>
           </div>
@@ -432,6 +541,7 @@ app.innerHTML = `
               <div style="display: flex; gap: 4px; flex-wrap: wrap;">
                 <button type="button" id="load-punct-btn" style="padding: 3px 8px; font-size: 11px;">填充密集标点测试文案</button>
                 <button type="button" id="load-grid-btn" style="padding: 3px 8px; font-size: 11px;">填充稿纸测试文案</button>
+                <button type="button" id="load-vertical-btn" style="padding: 3px 8px; font-size: 11px;">填充竖排古诗文案</button>
               </div>
             </div>
             <textarea id="body-input" class="body-input"></textarea>
@@ -499,6 +609,12 @@ let currentGridOverrides: GridStudioOverrides = {
   hanging: true,
   stampMode: 'cutout',
 };
+let currentVerticalOverrides: VerticalStudioOverrides = {
+  englishOrientation: 'tate-chu-yoko',
+  punctuationStyle: 'traditional-center',
+  poetryAlign: 'top',
+  imageMode: 'overlay',
+};
 let currentDoc: DocumentRenderIR | null = null;
 const imageCache = new Map<string, CanvasImageSource>();
 let renderSeq = 0;
@@ -518,12 +634,18 @@ const gridEnglishSelect = mustQuery<HTMLSelectElement>('#grid-english-select');
 const gridStampSelect = mustQuery<HTMLSelectElement>('#grid-stamp-select');
 const gridIndentBtn = mustQuery<HTMLButtonElement>('#grid-indent-btn');
 const gridHangingBtn = mustQuery<HTMLButtonElement>('#grid-hanging-btn');
+const verticalOptionsGroup = mustQuery<HTMLDivElement>('#vertical-options-group');
+const verticalEnglishSelect = mustQuery<HTMLSelectElement>('#vertical-english-select');
+const verticalPunctSelect = mustQuery<HTMLSelectElement>('#vertical-punct-select');
+const verticalImageSelect = mustQuery<HTMLSelectElement>('#vertical-image-select');
+const verticalAlignBtn = mustQuery<HTMLButtonElement>('#vertical-align-btn');
 const paginationSelect = mustQuery<HTMLSelectElement>('#pagination-select');
 const pageNumberSelect = mustQuery<HTMLSelectElement>('#page-number-select');
 const titleInput = mustQuery<HTMLInputElement>('#title-input');
 const bodyInput = mustQuery<HTMLTextAreaElement>('#body-input');
 const loadPunctBtn = mustQuery<HTMLButtonElement>('#load-punct-btn');
 const loadGridBtn = mustQuery<HTMLButtonElement>('#load-grid-btn');
+const loadVerticalBtn = mustQuery<HTMLButtonElement>('#load-vertical-btn');
 const exportAllBtn = mustQuery<HTMLButtonElement>('#export-all-btn');
 const exportStatusEl = mustQuery<HTMLDivElement>('#export-status');
 const gallerySummaryEl = mustQuery<HTMLElement>('#gallery-summary');
@@ -555,6 +677,10 @@ function isGridDemoPresetActive(): boolean {
   return titleInput.value === GRID_DEMO_TITLE && bodyInput.value === GRID_DEMO_BODY;
 }
 
+function isVerticalDemoPresetActive(): boolean {
+  return titleInput.value === VERTICAL_DEMO_TITLE && bodyInput.value === VERTICAL_DEMO_BODY;
+}
+
 function syncPunctButtonState(): void {
   const denseActive = isDensePunctPresetActive();
   loadPunctBtn.textContent = denseActive ? '恢复默认测试文案' : '填充密集标点测试文案';
@@ -563,6 +689,10 @@ function syncPunctButtonState(): void {
   const gridActive = isGridDemoPresetActive();
   loadGridBtn.textContent = gridActive ? '恢复默认测试文案' : '填充稿纸测试文案';
   loadGridBtn.classList.toggle('active', gridActive);
+
+  const verticalActive = isVerticalDemoPresetActive();
+  loadVerticalBtn.textContent = verticalActive ? '恢复默认测试文案' : '填充竖排古诗文案';
+  loadVerticalBtn.classList.toggle('active', verticalActive);
 }
 
 loadPunctBtn.addEventListener('click', () => {
@@ -589,12 +719,25 @@ loadGridBtn.addEventListener('click', () => {
   void renderCardsNow();
 });
 
+loadVerticalBtn.addEventListener('click', () => {
+  if (isVerticalDemoPresetActive()) {
+    titleInput.value = DEFAULT_TITLE;
+    bodyInput.value = DEFAULT_BODY;
+  } else {
+    titleInput.value = VERTICAL_DEMO_TITLE;
+    bodyInput.value = VERTICAL_DEMO_BODY;
+  }
+  syncPunctButtonState();
+  void renderCardsNow();
+});
+
 syncPunctButtonState();
 
 function syncModeSpecificControls(): void {
-  const isGrid = currentTemplate.bodyLayout.mode === 'grid';
-  imageModeField.classList.toggle('hidden', isGrid);
-  gridOptionsGroup.classList.toggle('hidden', !isGrid);
+  const mode = currentTemplate.bodyLayout.mode;
+  imageModeField.classList.toggle('hidden', mode !== 'horizontal');
+  gridOptionsGroup.classList.toggle('hidden', mode !== 'grid');
+  verticalOptionsGroup.classList.toggle('hidden', mode !== 'vertical');
 }
 
 function renderTemplateControls(): void {
@@ -696,6 +839,37 @@ gridStampSelect.addEventListener('change', () => {
   void renderCardsNow();
 });
 
+verticalEnglishSelect.addEventListener('change', () => {
+  currentVerticalOverrides = {
+    ...currentVerticalOverrides,
+    englishOrientation: verticalEnglishSelect.value as VerticalEnglishOrientation,
+  };
+  void renderCardsNow();
+});
+
+verticalPunctSelect.addEventListener('change', () => {
+  currentVerticalOverrides = {
+    ...currentVerticalOverrides,
+    punctuationStyle: verticalPunctSelect.value as VerticalPunctuationStyle,
+  };
+  void renderCardsNow();
+});
+
+verticalImageSelect.addEventListener('change', () => {
+  currentVerticalOverrides = {
+    ...currentVerticalOverrides,
+    imageMode: verticalImageSelect.value as VerticalImageMode,
+  };
+  void renderCardsNow();
+});
+
+verticalAlignBtn.addEventListener('click', () => {
+  const nextAlign = currentVerticalOverrides.poetryAlign === 'center' ? 'top' : 'center';
+  currentVerticalOverrides = { ...currentVerticalOverrides, poetryAlign: nextAlign };
+  verticalAlignBtn.classList.toggle('active', nextAlign === 'center');
+  void renderCardsNow();
+});
+
 function updateGallerySummary(): void {
   if (!currentDoc) return;
   const dims = getExportDimensions(currentRatio, currentQuality);
@@ -704,6 +878,8 @@ function updateGallerySummary(): void {
   gallerySummaryEl.textContent = `共生成 ${currentDoc.pages.length} 张卡片 · 导出规格 ${dims.width} × ${dims.height} (${currentQuality === 'hd' ? '高精 3×' : '普通 2×'})`;
   if (currentTemplate.bodyLayout.mode === 'grid') {
     engineMetaEl.textContent = `引擎：GridLayouter (原稿用纸) + Canvas 2D · 分页：${strategy} · 英文：${currentGridOverrides.englishMode} · 挂出：${currentGridOverrides.hanging ? '开' : '关'} · 模板：${currentTemplate.name}`;
+  } else if (currentTemplate.bodyLayout.mode === 'vertical') {
+    engineMetaEl.textContent = `引擎：VerticalLayouter (vertical-rl) + Canvas 2D · 分页：${strategy} · 英文：${currentVerticalOverrides.englishOrientation} · 标点：${currentVerticalOverrides.punctuationStyle} · 模板：${currentTemplate.name}`;
   } else {
     engineMetaEl.textContent = `引擎：${canUsePretextInRuntime() ? '@chenglou/pretext + Canvas 2D' : 'Measurer Fallback'} · 分页：${strategy} · 图文：${currentImageMode} · 模板：${currentTemplate.name}`;
   }
@@ -719,6 +895,7 @@ async function renderCardsNow(): Promise<void> {
     currentImageMode,
     currentPageNumberMode,
     currentGridOverrides,
+    currentVerticalOverrides,
   );
 
   const fontRequests = collectTemplateFontRequests(
