@@ -109,6 +109,70 @@ test.describe('v0.0.3 Smoke E2E: Obstacle Wrapping, CLREQ, WebFont & Canvas PNG 
     expect(export11.stdDims).toEqual({ w: 1080, h: 1080 });
     expect(export11.hdDims).toEqual({ w: 1620, h: 1620 });
 
+    // v0.0.4: Switch to Chinese Manuscript Grid template, load grid demo passage, verify green grid & red stamp
+    await page.locator('#mvp-template-buttons button[data-tpl="sample-manuscript-grid"]').click();
+    await expect(page.locator('#engine-meta')).toContainText('GridLayouter (原稿用纸)');
+    await page.locator('#load-grid-btn').click();
+    await expect(page.locator('#load-grid-btn')).toHaveText('恢复默认测试文案');
+
+    const gridCanvases = page.locator('#cards-grid canvas');
+    await expect(gridCanvases.first()).toBeVisible();
+    const gridCount = await gridCanvases.count();
+    expect(gridCount).toBeGreaterThanOrEqual(2);
+
+    // Verify green grid lines on first page and red seal stamp pixels on final page
+    const gridPixelCheck = await page.evaluate(() => {
+      const canvases = Array.from(
+        document.querySelectorAll<HTMLCanvasElement>('#cards-grid canvas'),
+      );
+      const first = canvases[0];
+      const last = canvases[canvases.length - 1];
+      if (!first || !last) return null;
+      const ctx0 = first.getContext('2d');
+      const ctxLast = last.getContext('2d');
+      if (!ctx0 || !ctxLast) return null;
+
+      const d0 = ctx0.getImageData(0, 0, first.width, first.height).data;
+      let greenGridPixels = 0;
+      for (let i = 0; i < d0.length; i += 16) {
+        const r = d0[i] ?? 255;
+        const g = d0[i + 1] ?? 255;
+        const b = d0[i + 2] ?? 255;
+        if (g > r + 15 && g > b + 5 && g < 210) greenGridPixels += 1;
+      }
+
+      const dLast = ctxLast.getImageData(0, 0, last.width, last.height).data;
+      let redStampPixels = 0;
+      for (let i = 0; i < dLast.length; i += 16) {
+        const r = dLast[i] ?? 0;
+        const g = dLast[i + 1] ?? 255;
+        const b = dLast[i + 2] ?? 255;
+        if (r > 140 && r > g + 60 && r > b + 60) redStampPixels += 1;
+      }
+
+      return { greenGridPixels, redStampPixels };
+    });
+
+    expect(gridPixelCheck).not.toBeNull();
+    expect(gridPixelCheck?.greenGridPixels).toBeGreaterThan(200);
+    expect(gridPixelCheck?.redStampPixels).toBeGreaterThan(50);
+
+    // Verify 9:16 manuscript grid export dimensions (1080x1920 standard & 1620x2880 hd)
+    await page.locator('#ratio-buttons button[data-ratio="9:16"]').click();
+    await expect(page.locator('#gallery-summary')).toContainText('1080 × 1920');
+
+    const export916 = await page.evaluate(async () => {
+      const std = await window.__xiaozhitouExportBlobs?.('standard');
+      const hd = await window.__xiaozhitouExportBlobs?.('hd');
+      return {
+        stdDims: std?.[0] ? { w: std[0].width, h: std[0].height } : null,
+        hdDims: hd?.[0] ? { w: hd[0].width, h: hd[0].height } : null,
+      };
+    });
+
+    expect(export916.stdDims).toEqual({ w: 1080, h: 1920 });
+    expect(export916.hdDims).toEqual({ w: 1620, h: 2880 });
+
     expect(consoleErrors).toEqual([]);
     expect(pageErrors).toEqual([]);
   });
