@@ -19,6 +19,7 @@ test.describe('v0.0.3 Smoke E2E: Obstacle Wrapping, CLREQ, WebFont & Canvas PNG 
     await expect(page.locator('#engine-meta')).toContainText('@chenglou/pretext + Canvas 2D');
     await expect(page.locator('#image-mode-field')).toBeVisible();
     await expect(page.locator('#grid-options-group')).toBeHidden();
+    await expect(page.locator('#vertical-options-group')).toBeHidden();
     const canvases = page.locator('#cards-grid canvas');
     await expect(canvases.first()).toBeVisible();
     const initialCount = await canvases.count();
@@ -176,6 +177,43 @@ test.describe('v0.0.3 Smoke E2E: Obstacle Wrapping, CLREQ, WebFont & Canvas PNG 
 
     expect(export916.stdDims).toEqual({ w: 1080, h: 1920 });
     expect(export916.hdDims).toEqual({ w: 1620, h: 2880 });
+
+    // v0.0.5: Switch to Traditional Chinese Vertical Poetry template, load poem, verify options & exports
+    await page.locator('#mvp-template-buttons button[data-tpl="sample-vertical-poetry"]').click();
+    await expect(page.locator('#engine-meta')).toContainText('VerticalLayouter (vertical-rl)');
+    await expect(page.locator('#vertical-options-group')).toBeVisible();
+    await expect(page.locator('#image-mode-field')).toBeHidden();
+    await expect(page.locator('#grid-options-group')).toBeHidden();
+
+    await page.locator('#load-vertical-btn').click();
+    await expect(page.locator('#load-vertical-btn')).toHaveText('恢复默认测试文案');
+    await expect(page.locator('#cards-grid canvas').first()).toBeVisible();
+
+    for (const ori of ['sideways', 'upright', 'tate-chu-yoko']) {
+      await page.locator('#vertical-english-select').selectOption(ori);
+      await expect(page.locator('#engine-meta')).toContainText(`英文：${ori}`);
+    }
+    await page.locator('#vertical-punct-select').selectOption('mainland');
+    await expect(page.locator('#engine-meta')).toContainText('标点：mainland');
+    await page.locator('#vertical-image-select').selectOption('skip-col');
+    await expect(page.locator('#cards-grid canvas').first()).toBeVisible();
+
+    // Verify rendered vertical canvas has dark ink text pixels
+    const verticalDarkPixels = await page.evaluate(() => {
+      const canvas = document.querySelector<HTMLCanvasElement>('#cards-grid canvas');
+      if (!canvas) return 0;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return 0;
+      const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      let dark = 0;
+      for (let i = 0; i < data.length; i += 16) {
+        const lum =
+          0.299 * (data[i] ?? 255) + 0.587 * (data[i + 1] ?? 255) + 0.114 * (data[i + 2] ?? 255);
+        if (lum < 120) dark += 1;
+      }
+      return dark;
+    });
+    expect(verticalDarkPixels).toBeGreaterThan(200);
 
     expect(consoleErrors).toEqual([]);
     expect(pageErrors).toEqual([]);
