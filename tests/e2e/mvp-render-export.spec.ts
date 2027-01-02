@@ -17,6 +17,8 @@ test.describe('v0.0.3 Smoke E2E: Obstacle Wrapping, CLREQ, WebFont & Canvas PNG 
 
     // Wait for initial Pretext + Canvas 2D render with foreground botanical SVG
     await expect(page.locator('#engine-meta')).toContainText('@chenglou/pretext + Canvas 2D');
+    await expect(page.locator('#image-mode-field')).toBeVisible();
+    await expect(page.locator('#grid-options-group')).toBeHidden();
     const canvases = page.locator('#cards-grid canvas');
     await expect(canvases.first()).toBeVisible();
     const initialCount = await canvases.count();
@@ -112,6 +114,8 @@ test.describe('v0.0.3 Smoke E2E: Obstacle Wrapping, CLREQ, WebFont & Canvas PNG 
     // v0.0.4: Switch to Chinese Manuscript Grid template, load grid demo passage, verify green grid & red stamp
     await page.locator('#mvp-template-buttons button[data-tpl="sample-manuscript-grid"]').click();
     await expect(page.locator('#engine-meta')).toContainText('GridLayouter (原稿用纸)');
+    await expect(page.locator('#image-mode-field')).toBeHidden();
+    await expect(page.locator('#grid-options-group')).toBeVisible();
     await page.locator('#load-grid-btn').click();
     await expect(page.locator('#load-grid-btn')).toHaveText('恢复默认测试文案');
 

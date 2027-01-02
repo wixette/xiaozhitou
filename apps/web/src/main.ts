@@ -46,6 +46,7 @@ const STUDIO_TEMPLATES: readonly TemplateSchema[] = [
 
 type ImageModeOverride = 'default' | 'wrap' | 'wrap-circle' | 'skip' | 'overlay' | 'none';
 type GridEnglishOverride = 'cross-hide' | 'cross-show' | 'char-by-char';
+type GridStampMode = 'cutout' | 'overlay' | 'none';
 type PageNumberOverride =
   | 'default'
   | 'current-total:arabic'
@@ -113,7 +114,7 @@ interface GridStudioOverrides {
   readonly indentCells: number;
   readonly englishMode: GridEnglishOverride;
   readonly hanging: boolean;
-  readonly showStamp: boolean;
+  readonly stampMode: GridStampMode;
 }
 
 function buildEffectiveTemplate(
@@ -160,8 +161,23 @@ function buildEffectiveTemplate(
       },
     };
     const aspect = tpl.layouts[ratio];
-    if (aspect && !gridOverrides.showStamp) {
-      tpl.layouts[ratio] = { ...aspect, foregroundImages: [] };
+    if (aspect) {
+      if (gridOverrides.stampMode === 'none') {
+        tpl.layouts[ratio] = { ...aspect, foregroundImages: [] };
+      } else if (gridOverrides.stampMode === 'overlay' && aspect.foregroundImages[0]) {
+        tpl.layouts[ratio] = {
+          ...aspect,
+          foregroundImages: [
+            {
+              ...aspect.foregroundImages[0],
+              interaction: 'overlay',
+              gridCutout: undefined,
+              opacity: 0.45,
+              zIndex: 120,
+            },
+          ],
+        };
+      }
     }
     return tpl;
   }
@@ -356,11 +372,18 @@ app.innerHTML = `
               </select>
             </div>
             <div class="field">
+              <label for="grid-stamp-select">尾页印章前景图（稿纸仅支持整数扣图 / 盖印覆盖）</label>
+              <select id="grid-stamp-select">
+                <option value="cutout">3×3 整数网格扣图（skip + gridCutout）</option>
+                <option value="overlay">红泥盖印覆盖（overlay，不扣方格）</option>
+                <option value="none">隐藏尾页印章</option>
+              </select>
+            </div>
+            <div class="field">
               <label>稿纸排版开关</label>
               <div class="btn-group" id="grid-toggle-buttons">
                 <button type="button" id="grid-indent-btn" class="active">首行空两格</button>
                 <button type="button" id="grid-hanging-btn" class="active">行尾标点挂出</button>
-                <button type="button" id="grid-stamp-btn" class="active">尾页印章扣图</button>
               </div>
             </div>
           </div>
@@ -474,7 +497,7 @@ let currentGridOverrides: GridStudioOverrides = {
   indentCells: 2,
   englishMode: 'cross-hide',
   hanging: true,
-  showStamp: true,
+  stampMode: 'cutout',
 };
 let currentDoc: DocumentRenderIR | null = null;
 const imageCache = new Map<string, CanvasImageSource>();
@@ -492,9 +515,9 @@ const imageModeField = mustQuery<HTMLDivElement>('#image-mode-field');
 const imageModeSelect = mustQuery<HTMLSelectElement>('#image-mode-select');
 const gridOptionsGroup = mustQuery<HTMLDivElement>('#grid-options-group');
 const gridEnglishSelect = mustQuery<HTMLSelectElement>('#grid-english-select');
+const gridStampSelect = mustQuery<HTMLSelectElement>('#grid-stamp-select');
 const gridIndentBtn = mustQuery<HTMLButtonElement>('#grid-indent-btn');
 const gridHangingBtn = mustQuery<HTMLButtonElement>('#grid-hanging-btn');
-const gridStampBtn = mustQuery<HTMLButtonElement>('#grid-stamp-btn');
 const paginationSelect = mustQuery<HTMLSelectElement>('#pagination-select');
 const pageNumberSelect = mustQuery<HTMLSelectElement>('#page-number-select');
 const titleInput = mustQuery<HTMLInputElement>('#title-input');
@@ -665,10 +688,11 @@ gridHangingBtn.addEventListener('click', () => {
   void renderCardsNow();
 });
 
-gridStampBtn.addEventListener('click', () => {
-  const next = !currentGridOverrides.showStamp;
-  currentGridOverrides = { ...currentGridOverrides, showStamp: next };
-  gridStampBtn.classList.toggle('active', next);
+gridStampSelect.addEventListener('change', () => {
+  currentGridOverrides = {
+    ...currentGridOverrides,
+    stampMode: gridStampSelect.value as GridStampMode,
+  };
   void renderCardsNow();
 });
 
