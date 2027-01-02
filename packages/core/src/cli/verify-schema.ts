@@ -97,23 +97,17 @@ function main(): void {
       },
     },
     {
-      label: 'ADR-003: Reject paperPattern inside grid mode',
+      label: 'ADR-003: Reject top-level paperPattern inside grid mode',
       expectedCode: 'PAPER_PATTERN_IN_GRID_MODE',
       payload: {
         ...structuredClone(SAMPLE_MANUSCRIPT_GRID),
-        layouts: {
-          ...structuredClone(SAMPLE_MANUSCRIPT_GRID.layouts),
-          '3:4': {
-            ...structuredClone(SAMPLE_MANUSCRIPT_GRID.layouts['3:4']),
-            paperPattern: {
-              region: 'body',
-              pattern: {
-                type: 'ruled-horizontal',
-                spacing: 30,
-                color: '#CCCCCC',
-                lineWidth: 1,
-              },
-            },
+        paperPattern: {
+          region: 'body',
+          pattern: {
+            type: 'ruled-horizontal',
+            spacing: 30,
+            color: '#CCCCCC',
+            lineWidth: 1,
           },
         },
       },

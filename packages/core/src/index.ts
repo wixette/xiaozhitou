@@ -1,5 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 
+export {
+  collectTemplateFontRequests,
+  ensureFontsLoaded,
+  extractUniqueChars,
+  type FontFaceSetLike,
+  type FontLoadRequest,
+} from './fonts/loader.js';
+export {
+  CURATED_FONTS,
+  formatCssFont,
+  formatStyleFontForScript,
+  resolveFontMetadata,
+} from './fonts/registry.js';
 export type {
   BackgroundCommand,
   DocumentRenderIR,
@@ -11,8 +24,25 @@ export type {
   RenderCommand,
   TextRunCommand,
 } from './ir/render.js';
+export { MeasurerHorizontalBreaker } from './layout/measurer-breaker.js';
+export {
+  computePatternClipOutRects,
+  formatPageNumber,
+  layoutDocument,
+  type PaginateOptions,
+  paginateParagraphs,
+} from './layout/paginator.js';
+export { canUsePretextInRuntime, PretextHorizontalBreaker } from './layout/pretext-breaker.js';
+export type {
+  HorizontalBreakOptions,
+  HorizontalLineBreaker,
+  LaidOutLine,
+  LaidOutParagraph,
+  LaidOutRun,
+  LayoutDocumentInput,
+} from './layout/types.js';
+export { CanvasFontMeasurer, type CanvasMeasureContextLike } from './measurer/canvas.js';
 export { MockFontMeasurer, type MockFontMeasurerOptions } from './measurer/mock.js';
-
 export type { FontMeasurer, FontSpec, TextMeasurement } from './measurer/types.js';
 export {
   type AspectRatioId,
@@ -27,9 +57,17 @@ export {
   getExportDimensions,
   isAspectRatioId,
 } from './presets/canvas.js';
-
+export { type RenderCanvasOptions, renderPageToCanvas } from './renderer/canvas2d.js';
+export {
+  type ExportAdapter,
+  type ExportDocumentOptions,
+  type ExportedPageBlob,
+  type ExportImageFormat,
+  exportDocumentToBlobs,
+} from './renderer/exporter.js';
 export type {
   AspectRatioLayoutSpec,
+  AspectTitleLayout,
   BackgroundSpec,
   BodyLayoutConfig,
   CurveTitleConfig,
@@ -38,6 +76,7 @@ export type {
   ForegroundInteraction,
   GridBodyLayout,
   GridCutout,
+  GridDimensions,
   HorizontalBodyLayout,
   ImageFitMode,
   ImagePosition,
@@ -55,20 +94,19 @@ export type {
   Rect,
   TemplateFontsConfig,
   TemplateSchema,
+  TemplateTitleStyle,
   TextRenderStyle,
   TextStrokeStyle,
-  TitleSpec,
   VerticalBodyLayout,
   VerticalEnglishOrientation,
   VerticalPunctuationStyle,
 } from './schema/template.js';
-
 export {
+  resolveGridDimensions,
   type ValidationIssue,
   type ValidationResult,
   validateTemplateSchema,
 } from './schema/validator.js';
-
 export {
   SAMPLE_EDITORIAL_HORIZONTAL,
   SAMPLE_MANUSCRIPT_GRID,
@@ -76,3 +114,17 @@ export {
   SAMPLE_TEMPLATES,
   SAMPLE_VERTICAL_POETRY,
 } from './templates/samples.js';
+export {
+  isCjkChar,
+  isCjkClosePunct,
+  isCjkOpenPunct,
+  normalizeNewlines,
+  type ScriptRun,
+  splitIntoParagraphs,
+  splitIntoScriptRuns,
+  type TextParagraph,
+  type TextScript,
+  type TextToken,
+  type TokenKind,
+  tokenizeText,
+} from './tokenizer/segmenter.js';

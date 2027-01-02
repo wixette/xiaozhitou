@@ -8,11 +8,14 @@ This file tracks all third-party fonts, preset template images, and notable open
 
 ## 1. Built-in WebFonts
 
-> _No built-in WebFont subsets are bundled yet in `v0.0.1`. Curated open-source CJK and Latin fonts will be registered below starting from `v0.0.2`._
+All built-in WebFonts are distributed as pre-sliced `unicode-range` `.woff2` subsets via Fontsource and are loaded on-demand by the browser.
 
 | Font ID | Display Name | Script | License | Source / Upstream |
 |---|---|---|---|---|
-| _(TBD in v0.0.2)_ | — | — | — | — |
+| `noto-serif-sc` | Noto Serif SC（思源宋体） | CJK | SIL OFL 1.1 | [`@fontsource/noto-serif-sc`](https://github.com/fontsource/font-files) / Google Fonts Noto CJK |
+| `lxgw-wenkai` | LXGW WenKai（霞鹜文楷） | CJK | SIL OFL 1.1 | [`@fontsource/lxgw-wenkai`](https://github.com/fontsource/font-files) / [lxgw/LxgwWenKai](https://github.com/lxgw/LxgwWenKai) |
+| `lora` | Lora | Latin | SIL OFL 1.1 | [`@fontsource/lora`](https://github.com/fontsource/font-files) / Cyreal |
+| `inter` | Inter | Latin | SIL OFL 1.1 | [`@fontsource/inter`](https://github.com/fontsource/font-files) / Rasmus Andersson |
 
 ---
 

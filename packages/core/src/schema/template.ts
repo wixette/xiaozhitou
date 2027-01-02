@@ -76,6 +76,14 @@ export interface TextRenderStyle {
   readonly letterSpacing?: number;
 }
 
+/**
+ * Template-level title visual style shared consistently across all supported aspect ratios.
+ */
+export interface TemplateTitleStyle {
+  readonly style: TextRenderStyle;
+  readonly align: 'left' | 'center' | 'right';
+}
+
 export interface CurveTitleConfig {
   /** Standard SVG path data string (single smooth curve, no sharp self-intersections) */
   readonly path: string;
@@ -85,10 +93,16 @@ export interface CurveTitleConfig {
   readonly fallbackToStraight: boolean;
 }
 
-export interface TitleSpec {
-  readonly style: TextRenderStyle;
-  readonly align: 'left' | 'center' | 'right';
+/**
+ * Per-aspect-ratio title geometry (position, curve path, and optional size tuning).
+ * Visual identity (font family, weight, fill, stroke, align) is inherited from TemplateSchema.titleStyle.
+ */
+export interface AspectTitleLayout {
   readonly bounds: Rect;
+  /** Optional per-ratio fontSize override for tighter/taller aspect ratios */
+  readonly fontSize?: number;
+  /** Optional per-ratio lineHeight override paired with fontSize */
+  readonly lineHeight?: number;
   readonly curve?: CurveTitleConfig;
 }
 
@@ -107,6 +121,11 @@ export type ObstacleShape =
       readonly type: 'polygon';
       readonly points: readonly Point[];
     };
+
+export interface GridDimensions {
+  readonly rows: number;
+  readonly cols: number;
+}
 
 export interface GridCutout {
   readonly row: number;
@@ -180,13 +199,14 @@ export type PaperPatternKind =
     };
 
 /**
- * Pure visual notebook paper pattern layer decoupled from text layout engines (ADR-003).
- * Disallowed when bodyLayout.mode === 'grid' because manuscript grid generates dynamic grid lines.
+ * Template-level pure visual notebook paper pattern shared consistently across all aspect ratios
+ * (ADR-003). Per-ratio custom Rect overrides can be supplied via AspectRatioLayoutSpec.paperPatternRegion.
+ * Disallowed when bodyLayout.mode === 'grid'.
  */
 export interface PaperPatternSpec {
-  /** 'body' stays strictly within bodyBounds (avoiding title & footer); 'canvas' fills full card; or custom Rect */
-  readonly region: 'body' | 'canvas' | Rect;
-  /** Whether to clip out non-overlay foreground image safe areas (defaults to true) */
+  /** Default region mode: 'body' adapts to each ratio's bodyBounds; 'canvas' fills full logical card */
+  readonly region: 'body' | 'canvas';
+  /** Whether to clip out emitted non-overlay foreground image safe areas (defaults to true) */
   readonly avoidForegroundImages?: boolean;
   readonly pattern: PaperPatternKind;
 }
@@ -205,8 +225,10 @@ export interface HorizontalBodyLayout {
 
 export interface GridBodyLayout {
   readonly mode: 'grid';
-  readonly rows: number;
-  readonly cols: number;
+  /** Optional default row count; when omitted, auto-derived from each ratio's bodyBounds height */
+  readonly rows?: number;
+  /** Optional default column count; when omitted, auto-derived from each ratio's bodyBounds width */
+  readonly cols?: number;
   readonly cellWidth: number;
   readonly cellHeight: number;
   readonly rowGap: number;
@@ -251,11 +273,18 @@ export interface PageNumberSpec {
   readonly style: TextRenderStyle;
 }
 
+/**
+ * Per-aspect-ratio geometry layout: strictly contains dimensions, positions, curves,
+ * foreground image placements, and optional ratio-specific geometric overrides.
+ */
 export interface AspectRatioLayoutSpec {
   readonly padding: Padding;
   readonly bodyBounds: Rect;
-  readonly title?: TitleSpec;
-  readonly paperPattern?: PaperPatternSpec;
+  readonly title?: AspectTitleLayout;
+  /** Optional per-ratio custom Rect overriding top-level paperPattern.region */
+  readonly paperPatternRegion?: Rect;
+  /** Optional per-ratio explicit grid rows/cols overriding auto-fit / top-level defaults */
+  readonly gridDimensions?: GridDimensions;
   readonly foregroundImages: readonly ForegroundImageSpec[];
   readonly footerHeight: number;
 }
@@ -271,6 +300,10 @@ export interface TemplateSchema {
   readonly defaultAspectRatio: AspectRatioId;
   readonly fonts: TemplateFontsConfig;
   readonly background: BackgroundSpec;
+  /** Template-wide title visual style (required if any ratio defines layouts[ratio].title) */
+  readonly titleStyle?: TemplateTitleStyle;
+  /** Template-wide notebook paper pattern visual style (disallowed in grid mode) */
+  readonly paperPattern?: PaperPatternSpec;
   readonly bodyStyle: TextRenderStyle;
   readonly bodyLayout: BodyLayoutConfig;
   readonly pagination: PaginationConfig;

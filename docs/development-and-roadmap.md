@@ -131,12 +131,13 @@ main (始终可构建、CI 全绿、仅通过 PR 合并，受保护分支)
 
 ## 5. 当前进度提示
 
-- **当前所在分支**：`dev-v0.0.1`
-- **已完成（待 PR Review 与手工验收）**：
-  - [x] [requirements.md](./requirements.md)（需求规格与画布预设锁定）
-  - [x] [tech-stack-and-architecture.md](./tech-stack-and-architecture.md)（技术调研与 ADR-001 ~ ADR-008 锁定）
-  - [x] `development-and-roadmap.md`（开发方式、开源合规与里程碑计划）
-  - [x] 工程骨架（`packages/core` + `apps/web`）、核心 Schema / IR / CanvasPreset 与校验器
-  - [x] 单元测试与覆盖率检查、CLI 校验脚本、纯静态 Web 校验台
-  - [x] Apache 2.0 治理文件、许可证合规审计脚本与 GitHub Actions CI / Release 工作流
-- **下一步**：完成人工 Review、CLI/Web 手工验证并确认 GitHub Actions CI 全绿后，创建 PR 合并至 `main` 并发布 `v0.0.1` Pre-release。
+- **当前所在分支**：`dev-v0.0.2`
+- **已发布**：
+  - [x] `v0.0.1` Pre-release（基线文档、工程骨架、CanvasPreset / TemplateSchema / RenderIR、CI & Release 工作流）
+- **已完成（`v0.0.2` MVP，待 PR Review 与手工验收）**：
+  - [x] Stage 1：原生 `Intl.Segmenter` 中西文脚本分词器与分节段落切分
+  - [x] Stage 2：首批 4 套 SIL OFL 1.1 WebFont（`noto-serif-sc` / `lxgw-wenkai` / `lora` / `inter`）接入、`ensureFontsLoaded` 分片就绪保证与 `CanvasFontMeasurer` 缓存
+  - [x] Stage 3：`@chenglou/pretext/rich-inline` 浏览器横排引擎 + 确定性 `MeasurerHorizontalBreaker` + 3 种前向分页策略（`greedy` 逐行填满 / `paragraph` / `stanza`，默认 `minOrphanLines = 1, minWidowLines = 1`）
+  - [x] Stage 4：原生 Canvas 2D 渲染器（含 4 种矢量底纹与 `even-odd` 裁切、双倍圆角中文描边）与单离屏 Canvas 串行 `2×/3×` PNG 多图导出
+  - [x] 单元测试（36 用例，覆盖率 > 90%）、Playwright 无头浏览器冒烟 E2E 测试与实时预览/导出 Web 调试台
+- **下一步**：完成 `v0.0.2` 人工 Review、本地预览与导出验收并确认 CI 全绿后，创建 PR 合并至 `main` 并发布 `v0.0.2` Pre-release；随后进入 `v0.0.3`（贴边单侧绕图 + CLREQ 中文微调）。

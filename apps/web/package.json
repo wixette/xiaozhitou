@@ -1,6 +1,6 @@
 {
   "name": "@xiaozhitou/web",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
@@ -11,6 +11,10 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@fontsource/inter": "^6.0.0",
+    "@fontsource/lora": "^6.0.0",
+    "@fontsource/lxgw-wenkai": "^6.0.0",
+    "@fontsource/noto-serif-sc": "^6.0.0",
     "@xiaozhitou/core": "workspace:*"
   }
 }

@@ -44,7 +44,7 @@ xiaozhitou/
 
 ---
 
-## 快速开始（v0.0.1）
+## 快速开始（v0.0.2 MVP）
 
 前置条件：Node.js `>= 20`、pnpm `>= 9`。
 
@@ -64,13 +64,16 @@ pnpm test:coverage
 # 命令行 Schema 与画布预设校验
 pnpm verify:schema
 
-# 依赖与开源合规检查
-pnpm check:licenses
-
 # 构建 core 与纯静态 Web 产物（输出至 apps/web/dist）
 pnpm build
 
-# 启动本地 Web 校验台手工验收
+# 浏览器端到端渲染与 PNG 导出冒烟测试（Playwright）
+pnpm test:e2e
+
+# 依赖与开源合规检查
+pnpm check:licenses
+
+# 启动本地卡片排版预览与导出调试台
 pnpm dev
 ```
 
