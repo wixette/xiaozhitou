@@ -377,11 +377,29 @@ tabSchemaBtn.addEventListener('click', () => {
   panelStudio.classList.add('hidden');
 });
 
+function isDensePunctPresetActive(): boolean {
+  return titleInput.value === DENSE_PUNCT_TITLE && bodyInput.value === DENSE_PUNCT_BODY;
+}
+
+function syncPunctButtonState(): void {
+  const active = isDensePunctPresetActive();
+  loadPunctBtn.textContent = active ? '恢复默认测试文案' : '填充密集标点测试文案';
+  loadPunctBtn.classList.toggle('active', active);
+}
+
 loadPunctBtn.addEventListener('click', () => {
-  titleInput.value = DENSE_PUNCT_TITLE;
-  bodyInput.value = DENSE_PUNCT_BODY;
+  if (isDensePunctPresetActive()) {
+    titleInput.value = DEFAULT_TITLE;
+    bodyInput.value = DEFAULT_BODY;
+  } else {
+    titleInput.value = DENSE_PUNCT_TITLE;
+    bodyInput.value = DENSE_PUNCT_BODY;
+  }
+  syncPunctButtonState();
   void renderCardsNow();
 });
+
+syncPunctButtonState();
 
 function renderTemplateControls(): void {
   mvpTplButtons.innerHTML = STUDIO_TEMPLATES.map(
@@ -536,8 +554,13 @@ function scheduleRender(): void {
   }, 80);
 }
 
-titleInput.addEventListener('input', scheduleRender);
-bodyInput.addEventListener('input', scheduleRender);
+function handleTextInput(): void {
+  syncPunctButtonState();
+  scheduleRender();
+}
+
+titleInput.addEventListener('input', handleTextInput);
+bodyInput.addEventListener('input', handleTextInput);
 
 declare global {
   interface Window {

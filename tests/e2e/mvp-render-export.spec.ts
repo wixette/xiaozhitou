@@ -55,8 +55,15 @@ test.describe('v0.0.3 Smoke E2E: Obstacle Wrapping, CLREQ, WebFont & Canvas PNG 
       await expect(page.locator('#cards-grid canvas').first()).toBeVisible();
     }
 
-    // Exercise dense punctuation sample button
+    // Exercise dense punctuation sample toggle button (fill & restore default)
     await page.locator('#load-punct-btn').click();
+    await expect(page.locator('#load-punct-btn')).toHaveText('恢复默认测试文案');
+    await expect(page.locator('#title-input')).toHaveValue('《排版札记》：“标点与留白”');
+    await expect(page.locator('#cards-grid canvas').first()).toBeVisible();
+
+    await page.locator('#load-punct-btn').click();
+    await expect(page.locator('#load-punct-btn')).toHaveText('填充密集标点测试文案');
+    await expect(page.locator('#title-input')).toHaveValue('小纸头 · 图文绕排与中文微调');
     await expect(page.locator('#cards-grid canvas').first()).toBeVisible();
 
     // Export 2x (standard) & 3x (hd) PNGs for 3:4 and verify real PNG IHDR binary headers
