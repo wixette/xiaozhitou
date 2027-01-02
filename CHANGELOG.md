@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.5] - 2027-01-02
+
+### Added
+- **Traditional/Chinese Vertical Poetry Layouter (`VerticalLayouter`, ADR-003 & ADR-006)**: Implemented right-to-left vertical column flow (`packages/core/src/layout/vertical-layouter.ts`) aligned to `ruled-vertical` (`烏絲欄`) spacing, continuation-page vertical height reclaim, `poetryAlign: 'top' | 'center'`, whole-column `skip` foreground image avoidance, and stanza-preserving pagination (`stanza` / `paragraph` / `greedy`).
+- **Vertical Punctuation Mapping Table (`vertical-punct.ts`)**: Built-in 40-entry vertical punctuation table mapping brackets, quotes, dashes (`——` → `︱︱`), and ellipses (`……` → `︙︙`) to Unicode vertical presentation forms (`U+FE10-FE49`), with automatic 90° clockwise fallback when fonts lack vertical glyphs, regional positioning (`traditional-center` vs `mainland` upper-right), and automatic WebFont shard preloading in `collectTemplateFontRequests`.
+- **Vertical English Orientations (ADR-006)**: Supports standard clockwise 90° `sideways` (with whole-word column wrap & ultra-long word splitting), `tate-chu-yoko` (1–4 character short numbers/abbreviations horizontally centered with automatic `scaleX` compression + sideways for long words), and decorative `upright` vertical letter stacking.
+- **v0.0.5 Web Studio, Tests & CI Cache**: Enabled `SAMPLE_VERTICAL_POETRY` (`月白诗笺 · 竖排曲线题`) in `apps/web` with interactive English orientation, regional punctuation style, `overlay`/`skip-col`/`none` image, `poetryAlign` controls, and bidirectional vertical poetry sample button; added `vertical-layouter.test.ts`, vertical IR snapshot, expanded Playwright E2E, and `actions/cache@v4` caching for `~/.cache/ms-playwright` in CI & Release workflows.
+
 ## [0.0.4] - 2027-01-02
 
 ### Added

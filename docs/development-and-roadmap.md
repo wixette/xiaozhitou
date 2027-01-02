@@ -131,15 +131,17 @@ main (始终可构建、CI 全绿、仅通过 PR 合并，受保护分支)
 
 ## 5. 当前进度提示
 
-- **当前所在分支**：`dev-v0.0.4`
+- **当前所在分支**：`dev-v0.0.5`
 - **已发布**：
   - [x] `v0.0.1` Pre-release（基线文档、工程骨架、CanvasPreset / TemplateSchema / RenderIR、CI & Release 工作流）
   - [x] `v0.0.2` Pre-release（端到端横排 MVP 闭环、4 套 OFL WebFont、Canvas 2D 高清多图导出、视觉与几何分层 Schema 重构）
   - [x] `v0.0.3` Pre-release（单侧障碍物绕排、跳过整行/文字覆盖、CLREQ 标点挤压与禁则、正交 `PageNumberSpec` 与自然中文页码、原创 SVG 素材）
-- **已完成（`v0.0.4`，待 PR Review 与手工验收）**：
-  - [x] `GridLayouter` 稿纸排版核心（方格双线行距渲染、首行空两格、续页顶部回收与底部对齐）
-  - [x] 英文单词按实测宽度连续跨格排布、隐藏内部竖格线、行尾不足整词换行与超长英文词安全切分
-  - [x] ADR-005 行首禁则标点行尾挂出、行尾左括弧避孤与双字连体符号（`——`/`……`）双格不断
-  - [x] 整数网格块扣图（含 `pageScope: 'last'` 尾页红泥印章零重叠解析）与 `greedy` / `paragraph` / `stanza` 稿纸分页
-  - [x] 稿纸全量单元测试、网格分页 `PageRenderIR` 快照、Web 验证台「绿格原稿纸」交互开关与 Playwright E2E 校验
-- **下一步**：完成 `v0.0.4` 人工 Review 与手工验证并确认 CI 全绿后，创建 PR 合并至 `main` 并发布 `v0.0.4` Pre-release；随后进入 `v0.0.5`（繁体/中文诗歌竖排与竖排英文）。
+  - [x] `v0.0.4` Pre-release（中文原稿用纸 `GridLayouter`、英文连续跨格隐藏竖线、标点行尾挂出、尾页印章整数网格扣图与盖印覆盖）
+- **已完成（`v0.0.5`，待 PR Review 与手工验收）**：
+  - [x] `VerticalLayouter` 右向左列流引擎（`vertical-rl`、与 `ruled-vertical` 乌丝栏对齐、续页顶部高度回收、诗节纵向居中 `poetryAlign: 'center'`）
+  - [x] 内置 40 项竖排标点映射表（`U+FE10-FE49` 竖排专用字形 + 缺字顺时针 90° 旋转降级 + `traditional-center` 繁中居中 / `mainland` 大陆右上双风格 + WebFont 竖排标点分片预加载）
+  - [x] 竖排英文 3 种模式（`tate-chu-yoko` 1~4 位短数字/缩写纵中横自动 `scaleX` 压缩 + 长词 90° 侧排 / 全 90° `sideways` / 全正立 `upright`）
+  - [x] 诗歌按节不拆页分页与前景图跳过整列（`skip`）/ 覆盖（`overlay`）
+  - [x] CI 与 Release 流水线接入 `actions/cache@v4` 缓存 `~/.cache/ms-playwright`
+  - [x] 竖排全量单测、竖排 `PageRenderIR` 快照、Web 验证台「月白诗笺」交互开关与 Playwright E2E 校验
+- **下一步**：完成 `v0.0.5` 人工 Review 与手工验证并确认 CI 全绿后，创建 PR 合并至 `main` 并发布 `v0.0.5` Pre-release；随后进入 `v0.0.6`（单行曲线标题与完整用户端交互）。
