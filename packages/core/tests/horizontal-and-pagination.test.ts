@@ -148,13 +148,15 @@ describe('Stage 3 Horizontal Layouter & Deterministic Paginator', () => {
     expect(lastPageTexts).toEqual(['C1', 'C2', 'D1', 'D2']);
   });
 
-  it('formats all 4 page number styles accurately', () => {
+  it('formats all orthogonal page number format x numeral combinations accurately', () => {
     expect(formatPageNumber(0, 3, 'current')).toBe('1');
-    expect(formatPageNumber(1, 3, 'current-total')).toBe('2 / 3');
-    expect(formatPageNumber(3, 5, 'roman')).toBe('IV');
-    expect(formatPageNumber(0, 5, 'chinese')).toBe('一');
-    expect(formatPageNumber(11, 20, 'chinese')).toBe('十二');
-    expect(formatPageNumber(20, 30, 'chinese')).toBe('二十一');
+    expect(formatPageNumber(1, 3, 'current-total', 'arabic')).toBe('2 / 3');
+    expect(formatPageNumber(3, 5, 'current', 'roman')).toBe('IV');
+    expect(formatPageNumber(1, 4, 'current-total', 'roman')).toBe('II / IV');
+    expect(formatPageNumber(0, 5, 'current', 'chinese')).toBe('一');
+    expect(formatPageNumber(0, 2, 'current-total', 'chinese')).toBe('一 / 二');
+    expect(formatPageNumber(11, 20, 'current', 'chinese')).toBe('十二');
+    expect(formatPageNumber(20, 30, 'current-total', 'chinese')).toBe('二十一 / 三十');
   });
 
   it('produces complete multi-page DocumentRenderIR for horizontal and notebook templates', () => {

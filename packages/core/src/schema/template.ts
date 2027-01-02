@@ -265,9 +265,15 @@ export interface PaginationConfig {
   readonly minWidowLines: number;
 }
 
+export type PageNumberFormat = 'current' | 'current-total';
+export type PageNumberNumeral = 'arabic' | 'roman' | 'chinese';
+
 export interface PageNumberSpec {
   readonly enabled: boolean;
-  readonly format: 'current' | 'current-total' | 'roman' | 'chinese';
+  /** Whether to show only current page or "current / total" */
+  readonly format: PageNumberFormat;
+  /** Numeral system (defaults to 'arabic') */
+  readonly numeral?: PageNumberNumeral;
   readonly align: 'left' | 'center' | 'right';
   readonly offsetY: number;
   readonly style: TextRenderStyle;

@@ -14,6 +14,7 @@ import { getCanvasPreset } from '../presets/canvas.js';
 import type {
   AspectRatioLayoutSpec,
   ForegroundImageSpec,
+  PageNumberNumeral,
   PageNumberSpec,
   PaginationStrategy,
   Rect,
@@ -90,22 +91,29 @@ function toChineseNumeral(num: number): string {
   return String(n);
 }
 
+function formatSinglePageNumber(num: number, numeral: PageNumberNumeral): string {
+  switch (numeral) {
+    case 'arabic':
+      return String(num);
+    case 'roman':
+      return toRoman(num);
+    case 'chinese':
+      return toChineseNumeral(num);
+  }
+}
+
 export function formatPageNumber(
   pageIndex: number,
   totalPages: number,
   format: PageNumberSpec['format'],
+  numeral: PageNumberNumeral = 'arabic',
 ): string {
-  const current = pageIndex + 1;
-  switch (format) {
-    case 'current':
-      return String(current);
-    case 'current-total':
-      return `${current} / ${totalPages}`;
-    case 'roman':
-      return toRoman(current);
-    case 'chinese':
-      return toChineseNumeral(current);
+  const currentStr = formatSinglePageNumber(pageIndex + 1, numeral);
+  if (format === 'current-total') {
+    const totalStr = formatSinglePageNumber(totalPages, numeral);
+    return `${currentStr} / ${totalStr}`;
   }
+  return currentStr;
 }
 
 export function computePatternClipOutRects(
@@ -839,7 +847,7 @@ export function layoutDocument(input: LayoutDocumentInput): DocumentRenderIR {
     // Footer page number (0 or 1)
     if (template.pageNumber?.enabled) {
       const pn = template.pageNumber;
-      const label = formatPageNumber(pageIndex, totalPages, pn.format);
+      const label = formatPageNumber(pageIndex, totalPages, pn.format, pn.numeral);
       const pnLines = breaker.breakParagraph(label, preset.logical.width, pn.style, {
         cjkLatinGapEm: 0,
         kinsoku: false,

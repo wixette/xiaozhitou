@@ -25,6 +25,8 @@ import {
   getExportDimensions,
   layoutDocument,
   loadImageMap,
+  type PageNumberFormat,
+  type PageNumberNumeral,
   type PaginationStrategy,
   renderPageToCanvas,
   SAMPLE_EDITORIAL_HORIZONTAL,
@@ -41,6 +43,15 @@ const STUDIO_TEMPLATES: readonly TemplateSchema[] = [
 ];
 
 type ImageModeOverride = 'default' | 'wrap' | 'wrap-circle' | 'skip' | 'overlay' | 'none';
+type PageNumberOverride =
+  | 'default'
+  | 'current-total:arabic'
+  | 'current-total:chinese'
+  | 'current-total:roman'
+  | 'current:arabic'
+  | 'current:chinese'
+  | 'current:roman'
+  | 'off';
 
 const DEFAULT_TITLE = '小纸头 · 图文绕排与中文微调';
 const DEFAULT_BODY = `欢迎体验小纸头（xiaozhitou）v0.0.3！这一版本正式上线了前景图单侧绕排（支持矩形、圆形与凸多边形障碍物）、跳过所在行、文字覆盖图片，以及面向出版级观感的 CLREQ 中文排版微调。
@@ -91,9 +102,21 @@ function buildEffectiveTemplate(
   base: TemplateSchema,
   ratio: AspectRatioId,
   imageMode: ImageModeOverride,
+  pageNumberMode: PageNumberOverride,
 ): TemplateSchema {
-  if (imageMode === 'default') return base;
-  const tpl = structuredClone(base);
+  if (imageMode === 'default' && pageNumberMode === 'default') return base;
+  let tpl: TemplateSchema = structuredClone(base);
+
+  if (pageNumberMode !== 'default' && tpl.pageNumber) {
+    if (pageNumberMode === 'off') {
+      tpl = { ...tpl, pageNumber: { ...tpl.pageNumber, enabled: false } };
+    } else {
+      const [format, numeral] = pageNumberMode.split(':') as [PageNumberFormat, PageNumberNumeral];
+      tpl = { ...tpl, pageNumber: { ...tpl.pageNumber, enabled: true, format, numeral } };
+    }
+  }
+
+  if (imageMode === 'default') return tpl;
   const aspect = tpl.layouts[ratio];
   if (!aspect) return tpl;
 
@@ -284,6 +307,20 @@ app.innerHTML = `
           </div>
 
           <div class="field">
+            <label for="page-number-select">页码样式（格式 × 数制）</label>
+            <select id="page-number-select">
+              <option value="default">遵循模板默认（杂志 1 / 2 · 横线本 一 / 二）</option>
+              <option value="current-total:chinese">当前 / 总页 · 中文（一 / 二）</option>
+              <option value="current-total:arabic">当前 / 总页 · 阿拉伯（1 / 2）</option>
+              <option value="current-total:roman">当前 / 总页 · 罗马（I / II）</option>
+              <option value="current:chinese">仅当前页 · 中文（一）</option>
+              <option value="current:arabic">仅当前页 · 阿拉伯（1）</option>
+              <option value="current:roman">仅当前页 · 罗马（I）</option>
+              <option value="off">隐藏页码</option>
+            </select>
+          </div>
+
+          <div class="field">
             <label>导出清晰度</label>
             <div class="btn-group" id="quality-buttons">
               <button type="button" data-quality="standard" class="active">普通档 (2×)</button>
@@ -359,6 +396,7 @@ let currentRatio: AspectRatioId = currentTemplate.defaultAspectRatio;
 let currentQuality: ExportQuality = 'standard';
 let currentPagination: 'default' | PaginationStrategy = 'default';
 let currentImageMode: ImageModeOverride = 'default';
+let currentPageNumberMode: PageNumberOverride = 'default';
 let currentDoc: DocumentRenderIR | null = null;
 const imageCache = new Map<string, CanvasImageSource>();
 let renderSeq = 0;
@@ -373,6 +411,7 @@ const ratioButtons = mustQuery<HTMLDivElement>('#ratio-buttons');
 const qualityButtons = mustQuery<HTMLDivElement>('#quality-buttons');
 const imageModeSelect = mustQuery<HTMLSelectElement>('#image-mode-select');
 const paginationSelect = mustQuery<HTMLSelectElement>('#pagination-select');
+const pageNumberSelect = mustQuery<HTMLSelectElement>('#page-number-select');
 const titleInput = mustQuery<HTMLInputElement>('#title-input');
 const bodyInput = mustQuery<HTMLTextAreaElement>('#body-input');
 const loadPunctBtn = mustQuery<HTMLButtonElement>('#load-punct-btn');
@@ -486,6 +525,11 @@ paginationSelect.addEventListener('change', () => {
   void scheduleRender();
 });
 
+pageNumberSelect.addEventListener('change', () => {
+  currentPageNumberMode = pageNumberSelect.value as PageNumberOverride;
+  void renderCardsNow();
+});
+
 function updateGallerySummary(): void {
   if (!currentDoc) return;
   const dims = getExportDimensions(currentRatio, currentQuality);
@@ -499,7 +543,12 @@ async function renderCardsNow(): Promise<void> {
   const seq = ++renderSeq;
   const titleText = titleInput.value;
   const bodyText = bodyInput.value;
-  const effectiveTemplate = buildEffectiveTemplate(currentTemplate, currentRatio, currentImageMode);
+  const effectiveTemplate = buildEffectiveTemplate(
+    currentTemplate,
+    currentRatio,
+    currentImageMode,
+    currentPageNumberMode,
+  );
 
   const fontRequests = collectTemplateFontRequests(
     effectiveTemplate,

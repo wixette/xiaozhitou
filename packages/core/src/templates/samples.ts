@@ -63,6 +63,7 @@ export const SAMPLE_EDITORIAL_HORIZONTAL: TemplateSchema = {
   pageNumber: {
     enabled: true,
     format: 'current-total',
+    numeral: 'arabic',
     align: 'right',
     offsetY: 22,
     style: {
@@ -212,6 +213,7 @@ export const SAMPLE_NOTEBOOK_RULED: TemplateSchema = {
   pageNumber: {
     enabled: true,
     format: 'current-total',
+    numeral: 'chinese',
     align: 'center',
     offsetY: 20,
     style: {
@@ -336,6 +338,7 @@ export const SAMPLE_MANUSCRIPT_GRID: TemplateSchema = {
   pageNumber: {
     enabled: true,
     format: 'current',
+    numeral: 'arabic',
     align: 'center',
     offsetY: 18,
     style: {
@@ -455,7 +458,8 @@ export const SAMPLE_VERTICAL_POETRY: TemplateSchema = {
   },
   pageNumber: {
     enabled: true,
-    format: 'chinese',
+    format: 'current',
+    numeral: 'chinese',
     align: 'center',
     offsetY: 20,
     style: {

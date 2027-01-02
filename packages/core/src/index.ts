@@ -99,6 +99,8 @@ export type {
   ImageSourceSpec,
   ObstacleShape,
   Padding,
+  PageNumberFormat,
+  PageNumberNumeral,
   PageNumberSpec,
   PageScope,
   PaginationConfig,
