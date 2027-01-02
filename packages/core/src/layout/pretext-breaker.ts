@@ -3,6 +3,7 @@
 import {
   layoutNextRichInlineLineRange,
   materializeRichInlineLineRange,
+  type PreparedRichInline,
   prepareRichInline,
   type RichInlineBox,
   type RichInlineCursor,
@@ -11,11 +12,13 @@ import {
 import { formatStyleFontForScript } from '../fonts/registry.js';
 import type { TextRenderStyle } from '../schema/template.js';
 import { splitIntoScriptRuns, type TextScript } from '../tokenizer/segmenter.js';
+import { applyPunctuationSqueeze } from './clreq.js';
 import type {
   HorizontalBreakOptions,
   HorizontalLineBreaker,
   LaidOutLine,
   LaidOutRun,
+  ParagraphLineCursor,
 } from './types.js';
 
 interface ItemMeta {
@@ -53,20 +56,131 @@ function startsWithWordChar(text: string): boolean {
   return /^[A-Za-z0-9\u4E00-\u9FFF]/.test(text);
 }
 
+class PretextParagraphCursor implements ParagraphLineCursor {
+  constructor(
+    private readonly prepared: PreparedRichInline | null,
+    private readonly metas: readonly ItemMeta[],
+    private readonly style: TextRenderStyle,
+    private readonly punctuationSqueeze: boolean,
+    private cursor: RichInlineCursor | undefined,
+    private exhausted: boolean,
+  ) {}
+
+  clone(): ParagraphLineCursor {
+    return new PretextParagraphCursor(
+      this.prepared,
+      this.metas,
+      this.style,
+      this.punctuationSqueeze,
+      this.cursor ? { ...this.cursor } : undefined,
+      this.exhausted,
+    );
+  }
+
+  isDone(): boolean {
+    if (this.exhausted || !this.prepared) return true;
+    const probe = layoutNextRichInlineLineRange(
+      this.prepared,
+      Number.MAX_SAFE_INTEGER,
+      this.cursor,
+    );
+    if (!probe) {
+      this.exhausted = true;
+      return true;
+    }
+    return false;
+  }
+
+  nextLine(maxWidth: number): LaidOutLine | null {
+    if (this.exhausted || !this.prepared) return null;
+
+    const safeMaxWidth = Math.max(this.style.fontSize, maxWidth);
+    const range = layoutNextRichInlineLineRange(this.prepared, safeMaxWidth, this.cursor);
+    if (!range) {
+      this.exhausted = true;
+      return null;
+    }
+
+    // Guard against non-advancing cursor
+    if (
+      this.cursor &&
+      range.end.itemIndex === this.cursor.itemIndex &&
+      range.end.segmentIndex === this.cursor.segmentIndex &&
+      range.end.graphemeIndex === this.cursor.graphemeIndex
+    ) {
+      this.exhausted = true;
+      return null;
+    }
+
+    const materialized = materializeRichInlineLineRange(this.prepared, range);
+    this.cursor = range.end;
+
+    const runs: LaidOutRun[] = [];
+    let x = 0;
+
+    for (const fragment of materialized.fragments) {
+      x += fragment.gapBefore;
+      const meta = this.metas[fragment.itemIndex];
+      if (
+        meta &&
+        meta.kind === 'text' &&
+        fragment.text.length > 0 &&
+        meta.script &&
+        meta.fontFamily
+      ) {
+        runs.push({
+          text: fragment.text,
+          script: meta.script,
+          fontFamily: meta.fontFamily,
+          fontSize: this.style.fontSize,
+          fontWeight: this.style.fontWeight,
+          fontStyle: this.style.fontStyle,
+          xOffset: Math.round(x * 1000) / 1000,
+          width: Math.round(fragment.occupiedWidth * 1000) / 1000,
+          baselineOffsetPx: meta.baselineOffsetPx ?? 0,
+        });
+      }
+      x += fragment.occupiedWidth;
+    }
+
+    const hasMore =
+      layoutNextRichInlineLineRange(this.prepared, Number.MAX_SAFE_INTEGER, this.cursor) !== null;
+    if (!hasMore) {
+      this.exhausted = true;
+    }
+
+    const line: LaidOutLine = {
+      runs,
+      width: Math.round(materialized.width * 1000) / 1000,
+      isParagraphEnd: !hasMore,
+    };
+
+    return applyPunctuationSqueeze(line, this.punctuationSqueeze);
+  }
+}
+
 /**
  * Browser horizontal line breaker backed by @chenglou/pretext/rich-inline.
- * Performs pure-arithmetic mixed CJK/Latin wrapping using Canvas 2D measureText as ground truth.
+ * Performs pure-arithmetic fixed-width and variable-width mixed CJK/Latin wrapping
+ * using Canvas 2D measureText as ground truth.
  */
 export class PretextHorizontalBreaker implements HorizontalLineBreaker {
-  breakParagraph(
+  prepareParagraph(
     text: string,
-    maxWidth: number,
     style: TextRenderStyle,
     options: HorizontalBreakOptions,
-  ): LaidOutLine[] {
-    const safeMaxWidth = Math.max(style.fontSize, maxWidth);
+  ): ParagraphLineCursor {
     const scriptRuns = splitIntoScriptRuns(text);
-    if (scriptRuns.length === 0) return [];
+    if (scriptRuns.length === 0) {
+      return new PretextParagraphCursor(
+        null,
+        [],
+        style,
+        Boolean(options.punctuationSqueeze),
+        undefined,
+        true,
+      );
+    }
 
     const cjkFont = formatStyleFontForScript(style, 'cjk', options.customFonts);
     const latinFont = formatStyleFontForScript(style, 'latin', options.customFonts);
@@ -110,65 +224,31 @@ export class PretextHorizontalBreaker implements HorizontalLineBreaker {
     }
 
     const prepared = prepareRichInline(items);
-    const rawLines: Array<{ runs: LaidOutRun[]; width: number }> = [];
-    let cursor: RichInlineCursor | undefined;
-    let safety = 0;
+    return new PretextParagraphCursor(
+      prepared,
+      metas,
+      style,
+      Boolean(options.punctuationSqueeze),
+      undefined,
+      false,
+    );
+  }
 
+  breakParagraph(
+    text: string,
+    maxWidth: number,
+    style: TextRenderStyle,
+    options: HorizontalBreakOptions,
+  ): LaidOutLine[] {
+    const cursor = this.prepareParagraph(text, style, options);
+    const lines: LaidOutLine[] = [];
+    let safety = 0;
     while (safety < 10_000) {
       safety += 1;
-      const range = layoutNextRichInlineLineRange(prepared, safeMaxWidth, cursor);
-      if (!range) break;
-
-      const materialized = materializeRichInlineLineRange(prepared, range);
-      const runs: LaidOutRun[] = [];
-      let x = 0;
-
-      for (const fragment of materialized.fragments) {
-        x += fragment.gapBefore;
-        const meta = metas[fragment.itemIndex];
-        if (
-          meta &&
-          meta.kind === 'text' &&
-          fragment.text.length > 0 &&
-          meta.script &&
-          meta.fontFamily
-        ) {
-          runs.push({
-            text: fragment.text,
-            script: meta.script,
-            fontFamily: meta.fontFamily,
-            fontSize: style.fontSize,
-            fontWeight: style.fontWeight,
-            fontStyle: style.fontStyle,
-            xOffset: Math.round(x * 1000) / 1000,
-            width: Math.round(fragment.occupiedWidth * 1000) / 1000,
-            baselineOffsetPx: meta.baselineOffsetPx ?? 0,
-          });
-        }
-        x += fragment.occupiedWidth;
-      }
-
-      rawLines.push({
-        runs,
-        width: Math.round(materialized.width * 1000) / 1000,
-      });
-
-      // Guard against non-advancing cursor
-      if (
-        cursor &&
-        range.end.itemIndex === cursor.itemIndex &&
-        range.end.segmentIndex === cursor.segmentIndex &&
-        range.end.graphemeIndex === cursor.graphemeIndex
-      ) {
-        break;
-      }
-      cursor = range.end;
+      const line = cursor.nextLine(maxWidth);
+      if (!line) break;
+      lines.push(line);
     }
-
-    return rawLines.map((line, index) => ({
-      runs: line.runs,
-      width: line.width,
-      isParagraphEnd: index === rawLines.length - 1,
-    }));
+    return lines;
   }
 }

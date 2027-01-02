@@ -36,8 +36,19 @@ export interface LaidOutParagraph {
 export interface HorizontalBreakOptions {
   readonly cjkLatinGapEm: number;
   readonly kinsoku: boolean;
+  readonly punctuationSqueeze?: boolean;
   readonly firstLineIndentPx: number;
   readonly customFonts?: Readonly<Record<string, FontMetadata>>;
+}
+
+/**
+ * Lightweight cloneable cursor over a prepared paragraph for variable-width line-by-line
+ * breaking around single-side foreground obstacles (ADR-004).
+ */
+export interface ParagraphLineCursor {
+  nextLine(maxWidth: number): LaidOutLine | null;
+  clone(): ParagraphLineCursor;
+  isDone(): boolean;
 }
 
 export interface HorizontalLineBreaker {
@@ -47,6 +58,12 @@ export interface HorizontalLineBreaker {
     style: TextRenderStyle,
     options: HorizontalBreakOptions,
   ): LaidOutLine[];
+
+  prepareParagraph(
+    text: string,
+    style: TextRenderStyle,
+    options: HorizontalBreakOptions,
+  ): ParagraphLineCursor;
 }
 
 export interface LayoutDocumentInput {
@@ -56,6 +73,8 @@ export interface LayoutDocumentInput {
   readonly body: string;
   /** Optional pagination strategy override (useful for testing/previewing strategies) */
   readonly paginationOverride?: PaginationStrategy;
+  /** Deterministic seed for templates with foreground image pools */
+  readonly imagePoolSeed?: number;
   readonly customFonts?: Readonly<Record<string, FontMetadata>>;
   /**
    * Optional custom FontMeasurer (e.g. MockFontMeasurer in Node tests).
