@@ -326,6 +326,7 @@ export const SAMPLE_MANUSCRIPT_GRID: TemplateSchema = {
       color: '#6C9A7F',
       width: 1,
     },
+    firstLineIndentCells: 2,
     punctuationHanging: true,
     englishCrossCell: true,
     hideInnerLinesForEnglish: true,
@@ -337,8 +338,8 @@ export const SAMPLE_MANUSCRIPT_GRID: TemplateSchema = {
   },
   pageNumber: {
     enabled: true,
-    format: 'current',
-    numeral: 'arabic',
+    format: 'current-total',
+    numeral: 'chinese',
     align: 'center',
     offsetY: 18,
     style: {

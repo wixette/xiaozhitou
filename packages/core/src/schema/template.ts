@@ -236,6 +236,8 @@ export interface GridBodyLayout {
     readonly color: string;
     readonly width: number;
   };
+  /** Optional paragraph first-line indent in cells (e.g., 2 for classic Chinese manuscript 空两格) */
+  readonly firstLineIndentCells?: number;
   /** ADR-005: hang line-start prohibited punctuation at right margin of previous line */
   readonly punctuationHanging: boolean;
   /** ADR-005: lay out English words continuously across ceil(w/cellWidth) cells */

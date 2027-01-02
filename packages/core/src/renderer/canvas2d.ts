@@ -203,6 +203,7 @@ function drawGridLines(
   ctx.save();
   ctx.strokeStyle = cmd.color;
   ctx.lineWidth = cmd.width;
+  ctx.lineCap = 'square';
   ctx.beginPath();
   for (const seg of cmd.segments) {
     ctx.moveTo(seg.x1, seg.y1);

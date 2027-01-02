@@ -29,6 +29,17 @@ export {
   expandJustifiedRuns,
   getConsecutivePunctSqueezeEm,
 } from './layout/clreq.js';
+export {
+  buildGridLinesCommand,
+  buildGridTextCommands,
+  computeEnglishCellSpan,
+  type GridBuiltPage,
+  type GridLayoutOptions,
+  type GridPageGeometry,
+  type GridPlacedItem,
+  layoutGridPages,
+  resolveGridPageGeometry,
+} from './layout/grid-layouter.js';
 export { MeasurerHorizontalBreaker } from './layout/measurer-breaker.js';
 export {
   computeHorizontalLineSlot,
