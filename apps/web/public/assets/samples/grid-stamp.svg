@@ -1,4 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180" width="180" height="180">
+  <title>Xiaozhitou seal stamp</title>
   <rect x="14" y="14" width="152" height="152" rx="12" fill="none" stroke="#B84A39" stroke-width="6"/>
   <rect x="26" y="26" width="128" height="128" rx="6" fill="none" stroke="#B84A39" stroke-width="2" stroke-dasharray="6 4"/>
   <text x="90" y="84" text-anchor="middle" font-family="serif" font-size="42" font-weight="700" fill="#B84A39">小纸</text>
