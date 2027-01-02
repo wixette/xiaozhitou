@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import {
+  computePatternClipOutRects,
   formatPageNumber,
   layoutDocument,
   MeasurerHorizontalBreaker,
@@ -170,17 +171,60 @@ describe('Stage 3 Horizontal Layouter & Deterministic Paginator', () => {
     expect(page0?.logicalWidth).toBe(540);
     expect(page0?.logicalHeight).toBe(720);
 
-    // Page 0 has background, paper-pattern (with right-side clipOutRect), title, body, page-number
+    // Page 0 has background, paper-pattern (no phantom clipOutRects when no image is emitted), title, body, page-number
     expect(page0?.commands.some((c) => c.type === 'background')).toBe(true);
     const pattern0 = page0?.commands.find((c) => c.type === 'paper-pattern');
     expect(pattern0?.type).toBe('paper-pattern');
     if (pattern0?.type === 'paper-pattern') {
-      expect(pattern0.clipOutRects.length).toBe(1);
+      expect(pattern0.clipOutRects).toEqual([]);
     }
     expect(page0?.commands.some((c) => c.type === 'text-run' && c.role === 'title')).toBe(true);
     expect(page0?.commands.some((c) => c.type === 'text-run' && c.role === 'page-number')).toBe(
       true,
     );
+
+    // Regression invariant: every body line across all paragraphs and all pages stays strictly
+    // phase-locked to the ruled-horizontal pattern spacing (zero cumulative vertical drift!)
+    for (const page of doc.pages) {
+      const pattern = page.commands.find((c) => c.type === 'paper-pattern');
+      expect(pattern?.type).toBe('paper-pattern');
+      if (pattern?.type !== 'paper-pattern' || pattern.pattern.type !== 'ruled-horizontal') {
+        throw new Error('Expected ruled-horizontal paper pattern');
+      }
+      const spacing = pattern.pattern.spacing;
+      const firstLineY = pattern.region.y + (pattern.pattern.offsetY ?? spacing);
+      const cjkBodyRuns = page.commands.filter(
+        (c) => c.type === 'text-run' && c.role === 'body' && c.fontFamily === 'LXGW WenKai',
+      );
+      expect(cjkBodyRuns.length).toBeGreaterThan(0);
+
+      let expectedPhase: number | undefined;
+      for (const run of cjkBodyRuns) {
+        if (run.type !== 'text-run') continue;
+        // Distance from this line's baseline to the ruled line immediately below it
+        const delta = (((firstLineY - run.y) % spacing) + spacing) % spacing;
+        if (expectedPhase === undefined) {
+          expectedPhase = delta;
+        } else {
+          expect(Math.abs(delta - expectedPhase)).toBeLessThan(0.001);
+        }
+      }
+    }
+
+    // Direct unit check on computePatternClipOutRects: only clips emitted non-overlay images
+    const notebook34Imgs = SAMPLE_NOTEBOOK_RULED.layouts['3:4']?.foregroundImages ?? [];
+    expect(computePatternClipOutRects(notebook34Imgs, new Set(), 0, 2)).toEqual([]);
+    const clippedWhenEmitted = computePatternClipOutRects(
+      notebook34Imgs,
+      new Set(['notebook-polaroid-right']),
+      0,
+      2,
+    );
+    expect(clippedWhenEmitted).toEqual([{ x: 342, y: 130, width: 156, height: 184 }]);
+    // pageScope='first' does not clip page 1
+    expect(
+      computePatternClipOutRects(notebook34Imgs, new Set(['notebook-polaroid-right']), 1, 2),
+    ).toEqual([]);
 
     // Page 1 has no title and reclaims top space (first body run sits higher than page 0 body)
     expect(page1?.commands.some((c) => c.type === 'text-run' && c.role === 'title')).toBe(false);

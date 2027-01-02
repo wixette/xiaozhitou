@@ -26,6 +26,7 @@ export type {
 } from './ir/render.js';
 export { MeasurerHorizontalBreaker } from './layout/measurer-breaker.js';
 export {
+  computePatternClipOutRects,
   formatPageNumber,
   layoutDocument,
   type PaginateOptions,

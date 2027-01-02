@@ -122,6 +122,28 @@ function matchesPageScope(
   }
 }
 
+export function computePatternClipOutRects(
+  foregroundImages: readonly ForegroundImageSpec[],
+  emittedImageIds: ReadonlySet<string>,
+  pageIndex: number,
+  totalPages: number,
+): Rect[] {
+  const clipOutRects: Rect[] = [];
+  for (const img of foregroundImages) {
+    if (!emittedImageIds.has(img.id)) continue;
+    if (img.interaction === 'overlay') continue;
+    if (!matchesPageScope(img.pageScope, pageIndex, totalPages)) continue;
+    const m = normalizeMargin(img.margin);
+    clipOutRects.push({
+      x: img.renderRect.x - m.left,
+      y: img.renderRect.y - m.top,
+      width: img.renderRect.width + m.left + m.right,
+      height: img.renderRect.height + m.top + m.bottom,
+    });
+  }
+  return clipOutRects;
+}
+
 function getBodyRectForPage(layout: AspectRatioLayoutSpec, pageIndex: number): Rect {
   if (pageIndex === 0 || !layout.title) {
     return layout.bodyBounds;
@@ -414,7 +436,9 @@ export function layoutDocument(input: LayoutDocumentInput): DocumentRenderIR {
   }));
 
   const strategy = input.paginationOverride ?? template.pagination.strategy;
-  const stanzaGap = Math.max(horizontalCfg.paragraphGap, template.bodyStyle.lineHeight * 0.85);
+  // Use exact 1× lineHeight for blank-line stanza gaps so lined-notebook baselines stay phase-locked
+  // with ruled-horizontal paper patterns across all paragraphs and pages (zero cumulative drift).
+  const stanzaGap = Math.max(horizontalCfg.paragraphGap, template.bodyStyle.lineHeight);
   const builtPages = paginateParagraphs(laidOutParagraphs, {
     strategy,
     lineHeight: template.bodyStyle.lineHeight,
@@ -429,8 +453,11 @@ export function layoutDocument(input: LayoutDocumentInput): DocumentRenderIR {
 
   const pages: PageRenderIR[] = builtPages.map((builtPage, pageIndex) => {
     const commands: RenderCommand[] = [{ type: 'background', spec: template.background }];
+    // Foreground image rendering & single-side wrapping are wired in v0.0.3; only emitted images
+    // may punch clip-out rects into paper patterns (prevents phantom holes on unrendered images).
+    const emittedForegroundImageIds = new Set<string>();
 
-    // Resolve paperPattern layer (with clip-out rects for non-overlay foreground images on this page)
+    // Resolve paperPattern layer (with clip-out rects only for emitted non-overlay foreground images)
     if (aspectLayout.paperPattern) {
       const pp = aspectLayout.paperPattern;
       const region: Rect =
@@ -440,20 +467,15 @@ export function layoutDocument(input: LayoutDocumentInput): DocumentRenderIR {
             ? builtPage.bodyRect
             : pp.region;
 
-      const clipOutRects: Rect[] = [];
-      if (pp.avoidForegroundImages !== false) {
-        for (const img of aspectLayout.foregroundImages) {
-          if (img.interaction === 'overlay') continue;
-          if (!matchesPageScope(img.pageScope, pageIndex, totalPages)) continue;
-          const m = normalizeMargin(img.margin);
-          clipOutRects.push({
-            x: img.renderRect.x - m.left,
-            y: img.renderRect.y - m.top,
-            width: img.renderRect.width + m.left + m.right,
-            height: img.renderRect.height + m.top + m.bottom,
-          });
-        }
-      }
+      const clipOutRects =
+        pp.avoidForegroundImages !== false
+          ? computePatternClipOutRects(
+              aspectLayout.foregroundImages,
+              emittedForegroundImageIds,
+              pageIndex,
+              totalPages,
+            )
+          : [];
 
       const patternCmd: PaperPatternCommand = {
         type: 'paper-pattern',
