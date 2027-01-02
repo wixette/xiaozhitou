@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Stage 4 Canvas 2D Renderer & Exporter**: Implemented `renderPageToCanvas` (backgrounds, all 4 vector `PaperPatternSpec` kinds with `even-odd` foreground image clipping, fitted images with `borderRadius`, CJK-safe double-width round stroke text) and serial single-canvas `exportDocumentToBlobs` (`2×` standard & `3×` HD PNG/JPEG/WebP).
 - **Interactive MVP Web Studio & Smoke E2E**: Upgraded `apps/web` into a live multi-card typography preview & PNG export studio (preserving the Schema validator tab) and added Playwright Chromium E2E smoke tests in CI.
 
+### Changed
+- **TemplateSchema Visual-vs-Geometry Separation**: Hoisted `titleStyle` and `paperPattern` to top-level `TemplateSchema` so visual styling remains 100% consistent across all aspect ratios, while keeping per-ratio geometry (`title.bounds`/`curve`/size override, optional `paperPatternRegion` custom `Rect`, and optional `gridDimensions` rows/cols) cleanly inside `layouts[ratio]`.
+- **Ruled Notebook Line-Rhythm & Cutout Consistency**: Aligned blank-line `stanzaGap` to exact `1× lineHeight` (zero vertical drift against horizontal ruled lines across paragraphs/pages) and restricted `paperPattern` foreground cutouts to actually emitted images only.
+
 ## [0.0.1] - 2027-01-01
 
 ### Added
