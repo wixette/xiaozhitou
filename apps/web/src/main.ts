@@ -147,13 +147,19 @@ function buildEffectiveTemplate(
     };
   } else if (imageMode === 'wrap-circle') {
     const side = baseImg.wrapSide ?? (base.id === 'sample-notebook-ruled' ? 'right' : 'left');
-    const diameter = Math.min(baseImg.renderRect.width, baseImg.renderRect.height, 152);
+    const diameter = Math.min(
+      Math.round(aspect.bodyBounds.width * 0.54),
+      Math.round(aspect.bodyBounds.height * 0.58),
+      248,
+    );
+    const maxOffsetY = Math.max(8, aspect.bodyBounds.height - diameter - 34);
+    const offsetY = Math.min(Math.round(base.bodyStyle.lineHeight * 1.65), maxOffsetY);
     const circleRect = {
       x:
         side === 'left'
           ? aspect.bodyBounds.x
           : aspect.bodyBounds.x + aspect.bodyBounds.width - diameter,
-      y: baseImg.renderRect.y,
+      y: aspect.bodyBounds.y + offsetY,
       width: diameter,
       height: diameter,
     };
@@ -165,7 +171,7 @@ function buildEffectiveTemplate(
       borderRadius: diameter / 2,
       interaction: 'wrap',
       wrapSide: side,
-      margin: 12,
+      margin: 10,
       opacity: 1,
       obstacle: {
         type: 'circle',
