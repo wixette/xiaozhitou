@@ -131,14 +131,15 @@ main (始终可构建、CI 全绿、仅通过 PR 合并，受保护分支)
 
 ## 5. 当前进度提示
 
-- **当前所在分支**：`dev-v0.0.3`
+- **当前所在分支**：`dev-v0.0.4`
 - **已发布**：
   - [x] `v0.0.1` Pre-release（基线文档、工程骨架、CanvasPreset / TemplateSchema / RenderIR、CI & Release 工作流）
   - [x] `v0.0.2` Pre-release（端到端横排 MVP 闭环、4 套 OFL WebFont、Canvas 2D 高清多图导出、视觉与几何分层 Schema 重构）
-- **已完成（`v0.0.3`，待 PR Review 与手工验收）**：
-  - [x] 前景图单侧障碍物求解器（矩形 / 圆形 / 凸多边形 `wrap`、跳过整行 `skip`、文字覆盖 `overlay`、极窄槽位过滤）
-  - [x] `@chenglou/pretext` 与 `MeasurerHorizontalBreaker` 逐行变宽游标（`ParagraphLineCursor`）及前景图与底纹避让同步输出
-  - [x] CLREQ 中文排版微调（连续全角标点挤压、行首/行尾/双字连体禁则、`justify` 均匀分布）
-  - [x] 首批 5 个原创 Apache-2.0 样例 SVG 素材与图片预加载器
-  - [x] 障碍物单测、CLREQ 单测、`PageRenderIR` 快照测试、扩展 Playwright E2E 与 Web 一键切换绕图/跳过/覆盖/圆形绕排验证台
-- **下一步**：完成 `v0.0.3` 人工 Review 与手工验证并确认 CI 全绿后，创建 PR 合并至 `main` 并发布 `v0.0.3` Pre-release；随后进入 `v0.0.4`（中文稿纸模式）。
+  - [x] `v0.0.3` Pre-release（单侧障碍物绕排、跳过整行/文字覆盖、CLREQ 标点挤压与禁则、正交 `PageNumberSpec` 与自然中文页码、原创 SVG 素材）
+- **已完成（`v0.0.4`，待 PR Review 与手工验收）**：
+  - [x] `GridLayouter` 稿纸排版核心（方格双线行距渲染、首行空两格、续页顶部回收与底部对齐）
+  - [x] 英文单词按实测宽度连续跨格排布、隐藏内部竖格线、行尾不足整词换行与超长英文词安全切分
+  - [x] ADR-005 行首禁则标点行尾挂出、行尾左括弧避孤与双字连体符号（`——`/`……`）双格不断
+  - [x] 整数网格块扣图（含 `pageScope: 'last'` 尾页红泥印章零重叠解析）与 `greedy` / `paragraph` / `stanza` 稿纸分页
+  - [x] 稿纸全量单元测试、网格分页 `PageRenderIR` 快照、Web 验证台「绿格原稿纸」交互开关与 Playwright E2E 校验
+- **下一步**：完成 `v0.0.4` 人工 Review 与手工验证并确认 CI 全绿后，创建 PR 合并至 `main` 并发布 `v0.0.4` Pre-release；随后进入 `v0.0.5`（繁体/中文诗歌竖排与竖排英文）。

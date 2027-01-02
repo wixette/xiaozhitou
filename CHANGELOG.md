@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.4] - 2027-01-02
+
+### Added
+- **Chinese Manuscript Grid Layouter (`GridLayouter`, ADR-003 & ADR-005)**: Implemented full manuscript paper layout engine (`packages/core/src/layout/grid-layouter.ts`) supporting configurable cell dimensions, double-line `rowGap` borders (`GridLinesCommand` with `lineCap = 'square'`), paragraph `firstLineIndentCells` (e.g., 2-cell 空两格), and bottom-aligned continuation pages reclaiming title height cleanly.
+- **English Cross-Cell Continuous Layout**: Measures actual Latin word widths (`CanvasFontMeasurer` in browser / `MockFontMeasurer` in tests) to span `ceil((w + pad) / cellWidth)` consecutive cells, hides interior vertical dividers (`hideInnerLinesForEnglish`), wraps whole words when remaining row cells are insufficient, and cleanly splits ultra-long words exceeding row width without overflowing borders.
+- **Punctuation Hanging & Indivisible Double Marks**: Implements ADR-005 right-margin hanging for line-start prohibited closing punctuation (preventing collision with right-side cutouts), avoids stranding opening punctuation at row ends, and renders indivisible 2-cell marks (`——`, `……`) with hidden inner dividers.
+- **Integer Grid Block Cutouts & Multi-Page Pagination**: Supports `gridCutout` integer cell carving for foreground stamps/images across `greedy` / `paragraph` / `stanza` strategies, including multi-pass `pageScope: 'last'` resolution so bottom-right seal stamps never collide with text.
+- **v0.0.4 Web Studio & Verification Coverage**: Enabled `SAMPLE_MANUSCRIPT_GRID` (`绿格原稿纸 · 手写感`) in `apps/web` with interactive English cross-cell, indent, hanging punctuation, and last-page seal stamp controls plus one-click grid test passage toggle; added `grid-layouter.test.ts`, grid pagination IR snapshot, and Playwright E2E verification of green grid lines, red seal stamp rendering, and `9:16` exports.
+
 ## [0.0.3] - 2027-01-02
 
 ### Added
