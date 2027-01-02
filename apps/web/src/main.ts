@@ -13,6 +13,7 @@ import {
   CANVAS_ASPECT_RATIOS,
   CANVAS_PRESETS,
   canUsePretextInRuntime,
+  collectDocumentImageUrls,
   collectTemplateFontRequests,
   type DocumentRenderIR,
   type ExportedPageBlob,
@@ -20,8 +21,10 @@ import {
   ensureFontsLoaded,
   estimateRgbaBytes,
   exportDocumentToBlobs,
+  type ForegroundImageSpec,
   getExportDimensions,
   layoutDocument,
+  loadImageMap,
   type PaginationStrategy,
   renderPageToCanvas,
   SAMPLE_EDITORIAL_HORIZONTAL,
@@ -32,21 +35,28 @@ import {
 } from '@xiaozhitou/core';
 import './style.css';
 
-const MVP_TEMPLATES: readonly TemplateSchema[] = [
-  SAMPLE_NOTEBOOK_RULED,
+const STUDIO_TEMPLATES: readonly TemplateSchema[] = [
   SAMPLE_EDITORIAL_HORIZONTAL,
+  SAMPLE_NOTEBOOK_RULED,
 ];
 
-const DEFAULT_TITLE = '小纸头 · 中西文轻排版卡片';
-const DEFAULT_BODY = `欢迎使用小纸头（xiaozhitou）v0.0.2 MVP！这是一个纯静态、零后端依赖的中西文图文卡片排版引擎，专为小红书、Instagram 与微信朋友圈的多图分享而设计。
+type ImageModeOverride = 'default' | 'wrap' | 'wrap-circle' | 'skip' | 'overlay' | 'none';
 
-在底层架构上，我们用 @chenglou/pretext 结合浏览器原生 Canvas 2D 测量作为排版真相源，让中文字体（如思源宋体 Noto Serif SC、霞鹜文楷 LXGW WenKai）与西文字体（Lora / Inter）在同一行里自然混排，并自动插入克制的中西文视觉间距。
+const DEFAULT_TITLE = '小纸头 · 图文绕排与中文微调';
+const DEFAULT_BODY = `欢迎体验小纸头（xiaozhitou）v0.0.3！这一版本正式上线了前景图单侧绕排（支持矩形、圆形与凸多边形障碍物）、跳过所在行、文字覆盖图片，以及面向出版级观感的 CLREQ 中文排版微调。
 
-所有排版计算都在固定的 1× 逻辑坐标系中一次性完成，产出声明式 PageRenderIR；导出时再按 2×（普通，如 1080×1440）或 3×（高精，如 1620×2160）倍率串行复用单张离屏 Canvas 渲染，确保预览与高清出图 100% 像素一致。
+当你读到《宋词三百首》，“月白风清”（尤其是连续全角标点如《小纸头》，“轻排版”！），引擎会自动收紧连续标点间的冗余留白，同时严守行首/行尾避头尾禁则，不让逗号、句号或右书名号孤零零地落在新行开头。
 
-你可以尝试切换右侧的画布比例（3:4、4:5、1:1），切换「满页 / 段落边界 / 诗歌按节」三种确定性分页策略，或点击导出按钮直接下载多张高清 PNG 图片。
+在底层架构上，我们用 @chenglou/pretext/rich-inline 结合单侧障碍物区间减法，每一行都会动态计算可用宽度，让文字顺着插画边缘自然流淌；在「奶油横线本」里，即使跳过前景图所在行，后续每一行文字依然严格锁死在 34px 横线节拍上，零累计漂移。
 
-接下来的 v0.0.3 ~ v0.0.6 里程碑将陆续上线贴边单侧绕图、中文稿纸英文跨格、繁体竖排古诗与单行曲线标题，敬请期待！`;
+你可以尝试切换左侧的「前景图交互模式（绕排 / 圆形绕排 / 跳过行 / 覆盖 / 隐藏）」，或点击「密集标点测试文案」快速检验中英文混排、避头尾与标点挤压效果！`;
+
+const DENSE_PUNCT_TITLE = '《排版札记》：“标点与留白”';
+const DENSE_PUNCT_BODY = `读《小纸头》，“横排图文”与“中文微调”（包括《CLREQ》中文排版需求），往往成败都在细微处：比如「书名号」接「引号」——《诗经》、“风雅颂”——或是连续标点（《测试》），若不做挤压，行内就会裂开大片空白……
+
+再看中西文混排：当 Pretext 遇到 Canvas 2D、TypeScript 5.8、HTTP/3、v0.0.3 等西文与数字时，前后自动插入 0.22em 盘古之白，而全角括号里的（English Text）不再额外加宽，两端对齐（justify）也不把英文单词硬生生撕开。
+
+最后再检验一段长文跨页：无论切换为「贴边单侧绕排（矩形/圆形）」、「跳过所在行」还是「文字覆盖图片」，所有卡片都能在 2×（普通）与 3×（高精）下保持 100% 像素一致！`;
 
 function escapeHtml(text: string): string {
   return text
@@ -67,6 +77,136 @@ function triggerBlobDownload(blob: Blob, filename: string): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function mustQuery<T extends Element>(selector: string): T {
+  const el = document.querySelector<T>(selector);
+  if (!el) throw new Error(`Required element not found: ${selector}`);
+  return el;
+}
+
+/**
+ * Applies interactive v0.0.3 foreground image override (wrap / circle wrap / skip / overlay / none)
+ * onto a cloned template so developers and reviewers can inspect all 3 interactions in one click.
+ */
+function buildEffectiveTemplate(
+  base: TemplateSchema,
+  ratio: AspectRatioId,
+  imageMode: ImageModeOverride,
+): TemplateSchema {
+  if (imageMode === 'default') return base;
+  const tpl = structuredClone(base);
+  const aspect = tpl.layouts[ratio];
+  if (!aspect) return tpl;
+
+  if (imageMode === 'none') {
+    tpl.layouts[ratio] = { ...aspect, foregroundImages: [] };
+    return tpl;
+  }
+
+  // Ensure even ratios without a default image (like 1:1) get a clean anchored demo image when overridden
+  const baseImg: ForegroundImageSpec = aspect.foregroundImages[0] ?? {
+    id: 'demo-override-img',
+    source: {
+      type: 'single',
+      src:
+        base.id === 'sample-notebook-ruled'
+          ? '/assets/samples/notebook-coffee.svg'
+          : '/assets/samples/editorial-botanical.svg',
+    },
+    pageScope: 'first',
+    renderRect:
+      base.id === 'sample-notebook-ruled'
+        ? {
+            x: aspect.bodyBounds.x + aspect.bodyBounds.width - 136,
+            y: aspect.bodyBounds.y + 8,
+            width: 136,
+            height: 156,
+          }
+        : {
+            x: aspect.bodyBounds.x,
+            y: aspect.bodyBounds.y + 8,
+            width: 136,
+            height: 156,
+          },
+    fit: 'cover',
+    objectPosition: 'center',
+    borderRadius: 10,
+    interaction: 'wrap',
+    wrapSide: base.id === 'sample-notebook-ruled' ? 'right' : 'left',
+    margin: 14,
+  };
+
+  let mutated: ForegroundImageSpec;
+  if (imageMode === 'wrap') {
+    const side = baseImg.wrapSide ?? (base.id === 'sample-notebook-ruled' ? 'right' : 'left');
+    mutated = {
+      ...baseImg,
+      interaction: 'wrap',
+      wrapSide: side,
+      opacity: 1,
+      obstacle: { type: 'rect', rect: baseImg.renderRect },
+    };
+  } else if (imageMode === 'wrap-circle') {
+    const side = baseImg.wrapSide ?? (base.id === 'sample-notebook-ruled' ? 'right' : 'left');
+    const diameter = Math.min(baseImg.renderRect.width, baseImg.renderRect.height, 152);
+    const circleRect = {
+      x:
+        side === 'left'
+          ? aspect.bodyBounds.x
+          : aspect.bodyBounds.x + aspect.bodyBounds.width - diameter,
+      y: baseImg.renderRect.y,
+      width: diameter,
+      height: diameter,
+    };
+    mutated = {
+      ...baseImg,
+      source: { type: 'single', src: '/assets/samples/editorial-circle.svg' },
+      renderRect: circleRect,
+      fit: 'contain',
+      borderRadius: diameter / 2,
+      interaction: 'wrap',
+      wrapSide: side,
+      margin: 12,
+      opacity: 1,
+      obstacle: {
+        type: 'circle',
+        cx: circleRect.x + diameter / 2,
+        cy: circleRect.y + diameter / 2,
+        radius: diameter / 2,
+      },
+    };
+  } else if (imageMode === 'skip') {
+    const centeredWidth = Math.min(260, aspect.bodyBounds.width);
+    const centeredX = aspect.bodyBounds.x + (aspect.bodyBounds.width - centeredWidth) / 2;
+    mutated = {
+      ...baseImg,
+      renderRect: {
+        x: centeredX,
+        y: baseImg.renderRect.y,
+        width: centeredWidth,
+        height: 150,
+      },
+      interaction: 'skip',
+      wrapSide: undefined,
+      obstacle: undefined,
+      opacity: 1,
+      margin: 12,
+    };
+  } else {
+    // overlay
+    mutated = {
+      ...baseImg,
+      interaction: 'overlay',
+      wrapSide: undefined,
+      obstacle: undefined,
+      opacity: 0.24,
+      zIndex: 0,
+    };
+  }
+
+  tpl.layouts[ratio] = { ...aspect, foregroundImages: [mutated] };
+  return tpl;
+}
+
 const app = document.querySelector<HTMLDivElement>('#app');
 if (!app) {
   throw new Error('Root #app element not found.');
@@ -76,8 +216,8 @@ app.innerHTML = `
   <main class="container">
     <header>
       <div>
-        <h1>小纸头 <span class="badge">v0.0.2 MVP</span></h1>
-        <p class="subtitle">端到端最小闭环 · Intl.Segmenter + @chenglou/pretext + 分片 WebFont + Canvas 2D 高清多图导出</p>
+        <h1>小纸头 <span class="badge">v0.0.3</span></h1>
+        <p class="subtitle">横排图文单侧绕排（矩形/圆形/多边形）· 跳过行 · 覆盖图片 · CLREQ 中文排版微调</p>
       </div>
       <nav class="tabs" aria-label="视图切换">
         <button type="button" id="tab-studio" class="active">卡片排版预览与导出</button>
@@ -90,13 +230,25 @@ app.innerHTML = `
         <div class="card">
           <h2>排版设置</h2>
           <div class="field">
-            <label>模板（v0.0.2 横排与横线本）</label>
+            <label>模板（v0.0.3 横排图文与横线本）</label>
             <div class="btn-group" id="mvp-template-buttons"></div>
           </div>
 
           <div class="field">
             <label>画布比例（当前模板支持子集）</label>
             <div class="btn-group" id="ratio-buttons"></div>
+          </div>
+
+          <div class="field">
+            <label for="image-mode-select">前景图交互模式（v0.0.3 验证）</label>
+            <select id="image-mode-select">
+              <option value="default">遵循模板默认（首图绕排）</option>
+              <option value="wrap">贴边单侧绕排 — 矩形 (wrap)</option>
+              <option value="wrap-circle">贴边单侧绕排 — 圆形 (circle wrap)</option>
+              <option value="skip">跳过所在行 (skip)</option>
+              <option value="overlay">文字覆盖图片 (overlay)</option>
+              <option value="none">隐藏前景图</option>
+            </select>
           </div>
 
           <div class="field">
@@ -123,7 +275,10 @@ app.innerHTML = `
           </div>
 
           <div class="field">
-            <label for="body-input">正文（支持中英文混排、换行分段、空行分节）</label>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+              <label for="body-input" style="margin: 0;">正文（中英文混排、空行分节）</label>
+              <button type="button" id="load-punct-btn" style="padding: 3px 8px; font-size: 11px;">填充密集标点测试文案</button>
+            </div>
             <textarea id="body-input" class="body-input"></textarea>
           </div>
 
@@ -137,7 +292,7 @@ app.innerHTML = `
       <section>
         <div class="gallery-header">
           <div>
-            <strong id="gallery-summary">正在加载字体并排版...</strong>
+            <strong id="gallery-summary">正在加载字体与插画并排版...</strong>
             <div class="meta" id="engine-meta"></div>
           </div>
         </div>
@@ -177,18 +332,14 @@ app.innerHTML = `
 `;
 
 // --- Studio state ---
-let currentTemplate: TemplateSchema = MVP_TEMPLATES[0] as TemplateSchema;
+let currentTemplate: TemplateSchema = STUDIO_TEMPLATES[0] as TemplateSchema;
 let currentRatio: AspectRatioId = currentTemplate.defaultAspectRatio;
 let currentQuality: ExportQuality = 'standard';
 let currentPagination: 'default' | PaginationStrategy = 'default';
+let currentImageMode: ImageModeOverride = 'default';
 let currentDoc: DocumentRenderIR | null = null;
+const imageCache = new Map<string, CanvasImageSource>();
 let renderSeq = 0;
-
-function mustQuery<T extends Element>(selector: string): T {
-  const el = document.querySelector<T>(selector);
-  if (!el) throw new Error(`Required element not found: ${selector}`);
-  return el;
-}
 
 const tabStudioBtn = mustQuery<HTMLButtonElement>('#tab-studio');
 const tabSchemaBtn = mustQuery<HTMLButtonElement>('#tab-schema');
@@ -198,9 +349,11 @@ const panelSchema = mustQuery<HTMLElement>('#panel-schema');
 const mvpTplButtons = mustQuery<HTMLDivElement>('#mvp-template-buttons');
 const ratioButtons = mustQuery<HTMLDivElement>('#ratio-buttons');
 const qualityButtons = mustQuery<HTMLDivElement>('#quality-buttons');
+const imageModeSelect = mustQuery<HTMLSelectElement>('#image-mode-select');
 const paginationSelect = mustQuery<HTMLSelectElement>('#pagination-select');
 const titleInput = mustQuery<HTMLInputElement>('#title-input');
 const bodyInput = mustQuery<HTMLTextAreaElement>('#body-input');
+const loadPunctBtn = mustQuery<HTMLButtonElement>('#load-punct-btn');
 const exportAllBtn = mustQuery<HTMLButtonElement>('#export-all-btn');
 const exportStatusEl = mustQuery<HTMLDivElement>('#export-status');
 const gallerySummaryEl = mustQuery<HTMLElement>('#gallery-summary');
@@ -224,15 +377,21 @@ tabSchemaBtn.addEventListener('click', () => {
   panelStudio.classList.add('hidden');
 });
 
+loadPunctBtn.addEventListener('click', () => {
+  titleInput.value = DENSE_PUNCT_TITLE;
+  bodyInput.value = DENSE_PUNCT_BODY;
+  void renderCardsNow();
+});
+
 function renderTemplateControls(): void {
-  mvpTplButtons.innerHTML = MVP_TEMPLATES.map(
+  mvpTplButtons.innerHTML = STUDIO_TEMPLATES.map(
     (tpl) =>
       `<button type="button" data-tpl="${tpl.id}" class="${tpl.id === currentTemplate.id ? 'active' : ''}">${escapeHtml(tpl.name)}</button>`,
   ).join('');
 
   for (const btn of mvpTplButtons.querySelectorAll<HTMLButtonElement>('button')) {
     btn.addEventListener('click', () => {
-      const next = MVP_TEMPLATES.find((t) => t.id === btn.dataset.tpl);
+      const next = STUDIO_TEMPLATES.find((t) => t.id === btn.dataset.tpl);
       if (!next) return;
       currentTemplate = next;
       if (!currentTemplate.supportedAspectRatios.includes(currentRatio)) {
@@ -277,6 +436,11 @@ for (const btn of qualityButtons.querySelectorAll<HTMLButtonElement>('button')) 
   });
 }
 
+imageModeSelect.addEventListener('change', () => {
+  currentImageMode = imageModeSelect.value as ImageModeOverride;
+  void renderCardsNow();
+});
+
 paginationSelect.addEventListener('change', () => {
   currentPagination = paginationSelect.value as 'default' | PaginationStrategy;
   void scheduleRender();
@@ -288,16 +452,17 @@ function updateGallerySummary(): void {
   const strategy =
     currentPagination === 'default' ? currentTemplate.pagination.strategy : currentPagination;
   gallerySummaryEl.textContent = `共生成 ${currentDoc.pages.length} 张卡片 · 导出规格 ${dims.width} × ${dims.height} (${currentQuality === 'hd' ? '高精 3×' : '普通 2×'})`;
-  engineMetaEl.textContent = `引擎：${canUsePretextInRuntime() ? '@chenglou/pretext + Canvas 2D' : 'Measurer Fallback'} · 分页：${strategy} · 模板：${currentTemplate.name}`;
+  engineMetaEl.textContent = `引擎：${canUsePretextInRuntime() ? '@chenglou/pretext + Canvas 2D' : 'Measurer Fallback'} · 分页：${strategy} · 图文：${currentImageMode} · 模板：${currentTemplate.name}`;
 }
 
 async function renderCardsNow(): Promise<void> {
   const seq = ++renderSeq;
   const titleText = titleInput.value;
   const bodyText = bodyInput.value;
+  const effectiveTemplate = buildEffectiveTemplate(currentTemplate, currentRatio, currentImageMode);
 
   const fontRequests = collectTemplateFontRequests(
-    currentTemplate,
+    effectiveTemplate,
     currentRatio,
     titleText,
     bodyText,
@@ -306,12 +471,20 @@ async function renderCardsNow(): Promise<void> {
   if (seq !== renderSeq) return;
 
   const doc = layoutDocument({
-    template: currentTemplate,
+    template: effectiveTemplate,
     aspectRatio: currentRatio,
     title: titleText,
     body: bodyText,
     paginationOverride: currentPagination === 'default' ? undefined : currentPagination,
   });
+
+  const imageUrls = collectDocumentImageUrls(doc);
+  const loadedImages = await loadImageMap(imageUrls, imageCache);
+  for (const [k, v] of loadedImages) {
+    imageCache.set(k, v);
+  }
+  if (seq !== renderSeq) return;
+
   currentDoc = doc;
   updateGallerySummary();
 
@@ -324,7 +497,7 @@ async function renderCardsNow(): Promise<void> {
     card.dataset.pageIndex = String(page.pageIndex);
 
     const canvas = document.createElement('canvas');
-    renderPageToCanvas(page, canvas, { scale: 2 });
+    renderPageToCanvas(page, canvas, { scale: 2, images: imageCache });
 
     const footer = document.createElement('div');
     footer.className = 'preview-card-footer';
@@ -338,7 +511,8 @@ async function renderCardsNow(): Promise<void> {
       const [exported] = await exportDocumentToBlobs(singleDoc, {
         quality: currentQuality,
         format: 'image/png',
-        filenamePrefix: `xiaozhitou-${currentTemplate.id}-${currentRatio.replace(':', 'x')}`,
+        filenamePrefix: `xiaozhitou-${effectiveTemplate.id}-${currentRatio.replace(':', 'x')}`,
+        images: imageCache,
       });
       if (exported) {
         triggerBlobDownload(exported.blob, exported.filename);
@@ -365,7 +539,6 @@ function scheduleRender(): void {
 titleInput.addEventListener('input', scheduleRender);
 bodyInput.addEventListener('input', scheduleRender);
 
-// Expose deterministic export helper on window for Playwright smoke verification
 declare global {
   interface Window {
     __xiaozhitouExportBlobs?: (quality?: ExportQuality) => Promise<ExportedPageBlob[]>;
@@ -381,6 +554,7 @@ window.__xiaozhitouExportBlobs = async (quality?: ExportQuality) => {
     quality: quality ?? currentQuality,
     format: 'image/png',
     filenamePrefix: `xiaozhitou-${currentTemplate.id}-${currentRatio.replace(':', 'x')}`,
+    images: imageCache,
   });
 };
 
@@ -393,6 +567,7 @@ exportAllBtn.addEventListener('click', async () => {
       quality: currentQuality,
       format: 'image/png',
       filenamePrefix: `xiaozhitou-${currentTemplate.id}-${currentRatio.replace(':', 'x')}`,
+      images: imageCache,
     });
     let totalBytes = 0;
     for (const p of pages) {
@@ -408,7 +583,7 @@ exportAllBtn.addEventListener('click', async () => {
   }
 });
 
-// --- Schema Inspector Tab (v0.0.1 preserved) ---
+// --- Schema Inspector Tab ---
 const presetTableBody = mustQuery<HTMLTableSectionElement>('#preset-table-body');
 presetTableBody.innerHTML = CANVAS_ASPECT_RATIOS.map((ratio) => {
   const preset = CANVAS_PRESETS[ratio];
