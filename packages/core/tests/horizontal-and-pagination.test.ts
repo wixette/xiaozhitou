@@ -82,11 +82,21 @@ describe('Stage 3 Horizontal Layouter & Deterministic Paginator', () => {
       getPageRect: () => ({ x: 0, y: 0, width: 300, height: 120 }),
     };
 
-    // greedy with orphan=2, widow=2 on 4-line pages:
+    // Default product setting (minOrphanLines=1, minWidowLines=1): fills every line greedily
+    // Page 0: P1 (2) + P2 first 2 lines = 4; Page 1: P2 last 1 line + P3 (2) = 3.
+    const naturalGreedyPages = paginateParagraphs(paragraphs, {
+      ...baseOpts,
+      minOrphanLines: 1,
+      minWidowLines: 1,
+      strategy: 'greedy',
+    });
+    expect(naturalGreedyPages.map((p) => p.items.length)).toEqual([4, 3]);
+
+    // Optional strict publication setting (minOrphanLines=2, minWidowLines=2) still works when opted in:
     // Page 0: P1 (2 lines); P2 (3 lines) would leave 1 widow -> moves to Page 1 (3 lines);
     // Page 1 has 1 slot left; P3 (2 lines) triggers orphan guard -> moves to Page 2 (2 lines).
-    const greedyPages = paginateParagraphs(paragraphs, { ...baseOpts, strategy: 'greedy' });
-    expect(greedyPages.map((p) => p.items.length)).toEqual([2, 3, 2]);
+    const guardedGreedyPages = paginateParagraphs(paragraphs, { ...baseOpts, strategy: 'greedy' });
+    expect(guardedGreedyPages.map((p) => p.items.length)).toEqual([2, 3, 2]);
   });
 
   it('keeps paragraphs intact under paragraph strategy and stanzas intact under stanza strategy', () => {

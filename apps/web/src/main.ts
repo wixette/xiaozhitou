@@ -103,7 +103,7 @@ app.innerHTML = `
             <label for="pagination-select">分页策略</label>
             <select id="pagination-select">
               <option value="default">遵循模板默认策略</option>
-              <option value="greedy">满页分页（带孤行/寡行保护）</option>
+              <option value="greedy">满页分页（逐行填满）</option>
               <option value="paragraph">段落边界分页</option>
               <option value="stanza">诗歌按节分页（空行分节）</option>
             </select>

@@ -57,8 +57,8 @@ export const SAMPLE_EDITORIAL_HORIZONTAL: TemplateSchema = {
   },
   pagination: {
     strategy: 'paragraph',
-    minOrphanLines: 2,
-    minWidowLines: 2,
+    minOrphanLines: 1,
+    minWidowLines: 1,
   },
   pageNumber: {
     enabled: true,
@@ -206,8 +206,8 @@ export const SAMPLE_NOTEBOOK_RULED: TemplateSchema = {
   },
   pagination: {
     strategy: 'greedy',
-    minOrphanLines: 2,
-    minWidowLines: 2,
+    minOrphanLines: 1,
+    minWidowLines: 1,
   },
   pageNumber: {
     enabled: true,
@@ -330,8 +330,8 @@ export const SAMPLE_MANUSCRIPT_GRID: TemplateSchema = {
   },
   pagination: {
     strategy: 'greedy',
-    minOrphanLines: 2,
-    minWidowLines: 2,
+    minOrphanLines: 1,
+    minWidowLines: 1,
   },
   pageNumber: {
     enabled: true,
@@ -450,8 +450,8 @@ export const SAMPLE_VERTICAL_POETRY: TemplateSchema = {
   },
   pagination: {
     strategy: 'stanza',
-    minOrphanLines: 2,
-    minWidowLines: 2,
+    minOrphanLines: 1,
+    minWidowLines: 1,
   },
   pageNumber: {
     enabled: true,

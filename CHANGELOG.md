@@ -12,13 +12,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - **Stage 1 Tokenizer**: Native `Intl.Segmenter` CJK/Latin segmentation (`tokenizeText`, `splitIntoScriptRuns`, `splitIntoParagraphs`), punctuation classification (open/close/connect), and blank-line stanza tracking.
 - **Stage 2 Curated WebFont Pipeline**: Bundled 4 SIL OFL 1.1 WebFonts (`noto-serif-sc`, `lxgw-wenkai`, `lora`, `inter`) with `unicode-range` `.woff2` subsetting, `ensureFontsLoaded()` explicit Canvas font readiness guard, and cached `CanvasFontMeasurer`.
-- **Stage 3 Horizontal Layouter & Deterministic Paginator**: Integrated `@chenglou/pretext` (`@chenglou/pretext/rich-inline`) for browser horizontal mixed-font layout alongside deterministic `MeasurerHorizontalBreaker` for Node tests; implemented all 3 forward pagination strategies (`greedy` with orphan/widow protection, `paragraph`, `stanza`) and 4 footer page number formats (`current`, `current-total`, `roman`, `chinese`).
+- **Stage 3 Horizontal Layouter & Deterministic Paginator**: Integrated `@chenglou/pretext` (`@chenglou/pretext/rich-inline`) for browser horizontal mixed-font layout alongside deterministic `MeasurerHorizontalBreaker` for Node tests; implemented all 3 forward pagination strategies (`greedy`, `paragraph`, `stanza`) and 4 footer page number formats (`current`, `current-total`, `roman`, `chinese`).
 - **Stage 4 Canvas 2D Renderer & Exporter**: Implemented `renderPageToCanvas` (backgrounds, all 4 vector `PaperPatternSpec` kinds with `even-odd` foreground image clipping, fitted images with `borderRadius`, CJK-safe double-width round stroke text) and serial single-canvas `exportDocumentToBlobs` (`2×` standard & `3×` HD PNG/JPEG/WebP).
 - **Interactive MVP Web Studio & Smoke E2E**: Upgraded `apps/web` into a live multi-card typography preview & PNG export studio (preserving the Schema validator tab) and added Playwright Chromium E2E smoke tests in CI.
 
 ### Changed
 - **TemplateSchema Visual-vs-Geometry Separation**: Hoisted `titleStyle` and `paperPattern` to top-level `TemplateSchema` so visual styling remains 100% consistent across all aspect ratios, while keeping per-ratio geometry (`title.bounds`/`curve`/size override, optional `paperPatternRegion` custom `Rect`, and optional `gridDimensions` rows/cols) cleanly inside `layouts[ratio]`.
 - **Ruled Notebook Line-Rhythm & Cutout Consistency**: Aligned blank-line `stanzaGap` to exact `1× lineHeight` (zero vertical drift against horizontal ruled lines across paragraphs/pages) and restricted `paperPattern` foreground cutouts to actually emitted images only.
+- **Natural Greedy Pagination Default**: Set `minOrphanLines: 1` and `minWidowLines: 1` across all built-in templates (disabling orphan/widow guards by default for natural handwritten/social-card page filling while keeping the parameters configurable in `PaginationConfig`).
 
 ## [0.0.1] - 2027-01-01
 
