@@ -30,6 +30,7 @@ import {
   type PaginationStrategy,
   renderPageToCanvas,
   SAMPLE_EDITORIAL_HORIZONTAL,
+  SAMPLE_MANUSCRIPT_GRID,
   SAMPLE_NOTEBOOK_RULED,
   SAMPLE_TEMPLATES,
   type TemplateSchema,
@@ -40,9 +41,11 @@ import './style.css';
 const STUDIO_TEMPLATES: readonly TemplateSchema[] = [
   SAMPLE_EDITORIAL_HORIZONTAL,
   SAMPLE_NOTEBOOK_RULED,
+  SAMPLE_MANUSCRIPT_GRID,
 ];
 
 type ImageModeOverride = 'default' | 'wrap' | 'wrap-circle' | 'skip' | 'overlay' | 'none';
+type GridEnglishOverride = 'cross-hide' | 'cross-show' | 'char-by-char';
 type PageNumberOverride =
   | 'default'
   | 'current-total:arabic'
@@ -69,6 +72,13 @@ const DENSE_PUNCT_BODY = `读《小纸头》，“横排图文”与“中文微
 再看中西文混排：当 Pretext 遇到 Canvas 2D、TypeScript 5.8、HTTP/3、v0.0.3 等西文与数字时，前后自动插入 0.22em 盘古之白，而全角括号里的（English Text）不再额外加宽，两端对齐（justify）也不把英文单词硬生生撕开。
 
 最后再检验一段长文跨页：无论切换为「贴边单侧绕排（矩形/圆形）」、「跳过所在行」还是「文字覆盖图片」，所有卡片都能在 2×（普通）与 3×（高精）下保持 100% 像素一致！`;
+
+const GRID_DEMO_TITLE = '绿格原稿纸 · 中西混排';
+const GRID_DEMO_BODY = `一二三四五六七八九十甲乙丙》，中文原稿纸遇到行首禁则标点时自动挂出至上行右侧留白处，绝不破坏方格齐整。
+
+在方格里写英文专有名词如 TypeScript、Canvas、Pretext 或 xiaozhitou（v0.0.4）时，单词按实测宽度连续跨格排布并自动隐藏内部竖线——既不断词，也不被竖格线劈成碎片……
+
+如果遇到极长英文词如 Supercalifragilisticexpialidocious，引擎会按行宽优雅切分，绝不冲出方格边框；翻到尾页时，右下角 3×3 整数网格块自动留空，红泥印章「小纸头印」稳稳落款，页脚则以自然中文显示「第一页，共二页」。`;
 
 function escapeHtml(text: string): string {
   return text
@@ -99,13 +109,20 @@ function mustQuery<T extends Element>(selector: string): T {
  * Applies interactive v0.0.3 foreground image override (wrap / circle wrap / skip / overlay / none)
  * onto a cloned template so developers and reviewers can inspect all 3 interactions in one click.
  */
+interface GridStudioOverrides {
+  readonly indentCells: number;
+  readonly englishMode: GridEnglishOverride;
+  readonly hanging: boolean;
+  readonly showStamp: boolean;
+}
+
 function buildEffectiveTemplate(
   base: TemplateSchema,
   ratio: AspectRatioId,
   imageMode: ImageModeOverride,
   pageNumberMode: PageNumberOverride,
+  gridOverrides: GridStudioOverrides,
 ): TemplateSchema {
-  if (imageMode === 'default' && pageNumberMode === 'default') return base;
   let tpl: TemplateSchema = structuredClone(base);
 
   if (pageNumberMode !== 'default' && tpl.pageNumber) {
@@ -129,6 +146,24 @@ function buildEffectiveTemplate(
         pageNumber: { ...tpl.pageNumber, enabled: true, format, numeral, pattern: undefined },
       };
     }
+  }
+
+  if (tpl.bodyLayout.mode === 'grid') {
+    tpl = {
+      ...tpl,
+      bodyLayout: {
+        ...tpl.bodyLayout,
+        firstLineIndentCells: gridOverrides.indentCells,
+        englishCrossCell: gridOverrides.englishMode !== 'char-by-char',
+        hideInnerLinesForEnglish: gridOverrides.englishMode === 'cross-hide',
+        punctuationHanging: gridOverrides.hanging,
+      },
+    };
+    const aspect = tpl.layouts[ratio];
+    if (aspect && !gridOverrides.showStamp) {
+      tpl.layouts[ratio] = { ...aspect, foregroundImages: [] };
+    }
+    return tpl;
   }
 
   if (imageMode === 'default') return tpl;
@@ -276,8 +311,8 @@ app.innerHTML = `
   <main class="container">
     <header>
       <div>
-        <h1>小纸头 <span class="badge">v0.0.3</span></h1>
-        <p class="subtitle">横排图文单侧绕排（矩形/圆形/多边形）· 跳过行 · 覆盖图片 · CLREQ 中文排版微调</p>
+        <h1>小纸头 <span class="badge">v0.0.4</span></h1>
+        <p class="subtitle">中文原稿用纸（英文跨格 / 标点挂出 / 印章扣图）· 横排单侧绕图 · CLREQ 中文排版微调</p>
       </div>
       <nav class="tabs" aria-label="视图切换">
         <button type="button" id="tab-studio" class="active">卡片排版预览与导出</button>
@@ -290,7 +325,7 @@ app.innerHTML = `
         <div class="card">
           <h2>排版设置</h2>
           <div class="field">
-            <label>模板（v0.0.3 横排图文与横线本）</label>
+            <label>模板（横排图文 · 横线本 · 原稿用纸）</label>
             <div class="btn-group" id="mvp-template-buttons"></div>
           </div>
 
@@ -299,8 +334,8 @@ app.innerHTML = `
             <div class="btn-group" id="ratio-buttons"></div>
           </div>
 
-          <div class="field">
-            <label for="image-mode-select">前景图交互模式（v0.0.3 验证）</label>
+          <div class="field" id="image-mode-field">
+            <label for="image-mode-select">前景图交互模式（横排验证）</label>
             <select id="image-mode-select">
               <option value="default">遵循模板默认（首图绕排）</option>
               <option value="wrap">贴边单侧绕排 — 矩形 (wrap)</option>
@@ -309,6 +344,25 @@ app.innerHTML = `
               <option value="overlay">文字覆盖图片 (overlay)</option>
               <option value="none">隐藏前景图</option>
             </select>
+          </div>
+
+          <div id="grid-options-group" class="hidden">
+            <div class="field">
+              <label for="grid-english-select">稿纸英文跨格模式（v0.0.4 验证）</label>
+              <select id="grid-english-select">
+                <option value="cross-hide">跨格连排 + 隐藏内部竖线（推荐）</option>
+                <option value="cross-show">跨格连排 + 保留内部竖线</option>
+                <option value="char-by-char">逐字母占格（对照组）</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>稿纸排版开关</label>
+              <div class="btn-group" id="grid-toggle-buttons">
+                <button type="button" id="grid-indent-btn" class="active">首行空两格</button>
+                <button type="button" id="grid-hanging-btn" class="active">行尾标点挂出</button>
+                <button type="button" id="grid-stamp-btn" class="active">尾页印章扣图</button>
+              </div>
+            </div>
           </div>
 
           <div class="field">
@@ -350,9 +404,12 @@ app.innerHTML = `
           </div>
 
           <div class="field">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 6px;">
               <label for="body-input" style="margin: 0;">正文（中英文混排、空行分节）</label>
-              <button type="button" id="load-punct-btn" style="padding: 3px 8px; font-size: 11px;">填充密集标点测试文案</button>
+              <div style="display: flex; gap: 4px; flex-wrap: wrap;">
+                <button type="button" id="load-punct-btn" style="padding: 3px 8px; font-size: 11px;">填充密集标点测试文案</button>
+                <button type="button" id="load-grid-btn" style="padding: 3px 8px; font-size: 11px;">填充稿纸测试文案</button>
+              </div>
             </div>
             <textarea id="body-input" class="body-input"></textarea>
           </div>
@@ -413,6 +470,12 @@ let currentQuality: ExportQuality = 'standard';
 let currentPagination: 'default' | PaginationStrategy = 'default';
 let currentImageMode: ImageModeOverride = 'default';
 let currentPageNumberMode: PageNumberOverride = 'default';
+let currentGridOverrides: GridStudioOverrides = {
+  indentCells: 2,
+  englishMode: 'cross-hide',
+  hanging: true,
+  showStamp: true,
+};
 let currentDoc: DocumentRenderIR | null = null;
 const imageCache = new Map<string, CanvasImageSource>();
 let renderSeq = 0;
@@ -425,12 +488,19 @@ const panelSchema = mustQuery<HTMLElement>('#panel-schema');
 const mvpTplButtons = mustQuery<HTMLDivElement>('#mvp-template-buttons');
 const ratioButtons = mustQuery<HTMLDivElement>('#ratio-buttons');
 const qualityButtons = mustQuery<HTMLDivElement>('#quality-buttons');
+const imageModeField = mustQuery<HTMLDivElement>('#image-mode-field');
 const imageModeSelect = mustQuery<HTMLSelectElement>('#image-mode-select');
+const gridOptionsGroup = mustQuery<HTMLDivElement>('#grid-options-group');
+const gridEnglishSelect = mustQuery<HTMLSelectElement>('#grid-english-select');
+const gridIndentBtn = mustQuery<HTMLButtonElement>('#grid-indent-btn');
+const gridHangingBtn = mustQuery<HTMLButtonElement>('#grid-hanging-btn');
+const gridStampBtn = mustQuery<HTMLButtonElement>('#grid-stamp-btn');
 const paginationSelect = mustQuery<HTMLSelectElement>('#pagination-select');
 const pageNumberSelect = mustQuery<HTMLSelectElement>('#page-number-select');
 const titleInput = mustQuery<HTMLInputElement>('#title-input');
 const bodyInput = mustQuery<HTMLTextAreaElement>('#body-input');
 const loadPunctBtn = mustQuery<HTMLButtonElement>('#load-punct-btn');
+const loadGridBtn = mustQuery<HTMLButtonElement>('#load-grid-btn');
 const exportAllBtn = mustQuery<HTMLButtonElement>('#export-all-btn');
 const exportStatusEl = mustQuery<HTMLDivElement>('#export-status');
 const gallerySummaryEl = mustQuery<HTMLElement>('#gallery-summary');
@@ -458,10 +528,18 @@ function isDensePunctPresetActive(): boolean {
   return titleInput.value === DENSE_PUNCT_TITLE && bodyInput.value === DENSE_PUNCT_BODY;
 }
 
+function isGridDemoPresetActive(): boolean {
+  return titleInput.value === GRID_DEMO_TITLE && bodyInput.value === GRID_DEMO_BODY;
+}
+
 function syncPunctButtonState(): void {
-  const active = isDensePunctPresetActive();
-  loadPunctBtn.textContent = active ? '恢复默认测试文案' : '填充密集标点测试文案';
-  loadPunctBtn.classList.toggle('active', active);
+  const denseActive = isDensePunctPresetActive();
+  loadPunctBtn.textContent = denseActive ? '恢复默认测试文案' : '填充密集标点测试文案';
+  loadPunctBtn.classList.toggle('active', denseActive);
+
+  const gridActive = isGridDemoPresetActive();
+  loadGridBtn.textContent = gridActive ? '恢复默认测试文案' : '填充稿纸测试文案';
+  loadGridBtn.classList.toggle('active', gridActive);
 }
 
 loadPunctBtn.addEventListener('click', () => {
@@ -476,7 +554,25 @@ loadPunctBtn.addEventListener('click', () => {
   void renderCardsNow();
 });
 
+loadGridBtn.addEventListener('click', () => {
+  if (isGridDemoPresetActive()) {
+    titleInput.value = DEFAULT_TITLE;
+    bodyInput.value = DEFAULT_BODY;
+  } else {
+    titleInput.value = GRID_DEMO_TITLE;
+    bodyInput.value = GRID_DEMO_BODY;
+  }
+  syncPunctButtonState();
+  void renderCardsNow();
+});
+
 syncPunctButtonState();
+
+function syncModeSpecificControls(): void {
+  const isGrid = currentTemplate.bodyLayout.mode === 'grid';
+  imageModeField.classList.toggle('hidden', isGrid);
+  gridOptionsGroup.classList.toggle('hidden', !isGrid);
+}
 
 function renderTemplateControls(): void {
   mvpTplButtons.innerHTML = STUDIO_TEMPLATES.map(
@@ -494,6 +590,7 @@ function renderTemplateControls(): void {
       }
       renderTemplateControls();
       renderRatioControls();
+      syncModeSpecificControls();
       void scheduleRender();
     });
   }
@@ -546,13 +643,46 @@ pageNumberSelect.addEventListener('change', () => {
   void renderCardsNow();
 });
 
+gridEnglishSelect.addEventListener('change', () => {
+  currentGridOverrides = {
+    ...currentGridOverrides,
+    englishMode: gridEnglishSelect.value as GridEnglishOverride,
+  };
+  void renderCardsNow();
+});
+
+gridIndentBtn.addEventListener('click', () => {
+  const nextIndent = currentGridOverrides.indentCells === 2 ? 0 : 2;
+  currentGridOverrides = { ...currentGridOverrides, indentCells: nextIndent };
+  gridIndentBtn.classList.toggle('active', nextIndent > 0);
+  void renderCardsNow();
+});
+
+gridHangingBtn.addEventListener('click', () => {
+  const next = !currentGridOverrides.hanging;
+  currentGridOverrides = { ...currentGridOverrides, hanging: next };
+  gridHangingBtn.classList.toggle('active', next);
+  void renderCardsNow();
+});
+
+gridStampBtn.addEventListener('click', () => {
+  const next = !currentGridOverrides.showStamp;
+  currentGridOverrides = { ...currentGridOverrides, showStamp: next };
+  gridStampBtn.classList.toggle('active', next);
+  void renderCardsNow();
+});
+
 function updateGallerySummary(): void {
   if (!currentDoc) return;
   const dims = getExportDimensions(currentRatio, currentQuality);
   const strategy =
     currentPagination === 'default' ? currentTemplate.pagination.strategy : currentPagination;
   gallerySummaryEl.textContent = `共生成 ${currentDoc.pages.length} 张卡片 · 导出规格 ${dims.width} × ${dims.height} (${currentQuality === 'hd' ? '高精 3×' : '普通 2×'})`;
-  engineMetaEl.textContent = `引擎：${canUsePretextInRuntime() ? '@chenglou/pretext + Canvas 2D' : 'Measurer Fallback'} · 分页：${strategy} · 图文：${currentImageMode} · 模板：${currentTemplate.name}`;
+  if (currentTemplate.bodyLayout.mode === 'grid') {
+    engineMetaEl.textContent = `引擎：GridLayouter (原稿用纸) + Canvas 2D · 分页：${strategy} · 英文：${currentGridOverrides.englishMode} · 挂出：${currentGridOverrides.hanging ? '开' : '关'} · 模板：${currentTemplate.name}`;
+  } else {
+    engineMetaEl.textContent = `引擎：${canUsePretextInRuntime() ? '@chenglou/pretext + Canvas 2D' : 'Measurer Fallback'} · 分页：${strategy} · 图文：${currentImageMode} · 模板：${currentTemplate.name}`;
+  }
 }
 
 async function renderCardsNow(): Promise<void> {
@@ -564,6 +694,7 @@ async function renderCardsNow(): Promise<void> {
     currentRatio,
     currentImageMode,
     currentPageNumberMode,
+    currentGridOverrides,
   );
 
   const fontRequests = collectTemplateFontRequests(
@@ -787,4 +918,5 @@ if (SAMPLE_TEMPLATES[0]) {
 // Initial studio render
 renderTemplateControls();
 renderRatioControls();
+syncModeSpecificControls();
 void renderCardsNow();
