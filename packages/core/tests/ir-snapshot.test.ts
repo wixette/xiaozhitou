@@ -5,6 +5,7 @@ import {
   layoutDocument,
   MockFontMeasurer,
   SAMPLE_EDITORIAL_HORIZONTAL,
+  SAMPLE_MANUSCRIPT_GRID,
   SAMPLE_NOTEBOOK_RULED,
   type TemplateSchema,
 } from '../src/index.js';
@@ -153,5 +154,64 @@ describe('PageRenderIR deterministic snapshots for wrap, skip, and overlay (v0.0
     // Body lines start right at top of bodyBounds (no skipped gap)
     expect((summary.pages[0]?.bodyLines[0]?.y ?? 999) < 160).toBe(true);
     expect(summary).toMatchSnapshot();
+  });
+
+  it('matches manuscript grid pagination snapshot with English cross-cell, hanging punct and last-page stamp cutout', () => {
+    const gridBody = `一二三四五六七八九十甲乙丙》，中文稿纸遇到英文专有名词 TypeScript 与 Pretext 时跨格连续排版——不拆散单词，也不留尴尬竖线。
+
+第二段首行自动空两格：在 3:4 原稿纸上，每行 15 格、每页 13 行，尾页右下角自动为红泥印章留出 3×3 整数网格块，页脚以「第一页，共二页」自然收尾。
+
+第三段测试跨页续排：当文字进入第二页时，顶部自然回收标题区空间（从 13 行增至 14 行），且底部基线与右下角印章位置依然严丝合缝对齐，保证多图导出观感高度统一。`;
+
+    const doc = layoutDocument({
+      template: SAMPLE_MANUSCRIPT_GRID,
+      aspectRatio: '3:4',
+      title: '绿格原稿纸 · 快照',
+      body: gridBody,
+      measurer: new MockFontMeasurer(),
+    });
+
+    const gridSummary = {
+      templateId: doc.templateId,
+      aspectRatio: doc.aspectRatio,
+      pageCount: doc.pages.length,
+      pages: doc.pages.map((p) => {
+        const gridCmd = p.commands.find((c) => c.type === 'grid-lines');
+        const footer = p.commands
+          .filter((c) => c.type === 'text-run' && c.role === 'page-number')
+          .map((c) => (c.type === 'text-run' ? c.text : ''))
+          .join('');
+        return {
+          pageIndex: p.pageIndex,
+          gridSegmentCount: gridCmd?.type === 'grid-lines' ? gridCmd.segments.length : 0,
+          images: p.commands
+            .filter((c) => c.type === 'image')
+            .map((c) => (c.type === 'image' ? { id: c.id, rect: c.rect } : null)),
+          footer,
+          bodyRows: Array.from(
+            p.commands
+              .filter((c) => c.type === 'text-run' && c.role === 'body')
+              .reduce((map, cmd) => {
+                if (cmd.type !== 'text-run') return map;
+                const key = Math.round(cmd.y * 10) / 10;
+                const prev = map.get(key) ?? { minX: cmd.x, maxX: cmd.x, text: '' };
+                prev.minX = Math.min(prev.minX, cmd.x);
+                prev.maxX = Math.max(prev.maxX, cmd.x);
+                prev.text += cmd.text;
+                map.set(key, prev);
+                return map;
+              }, new Map<number, { minX: number; maxX: number; text: string }>()),
+          ).map(([y, v]) => ({
+            y,
+            minX: Math.round(v.minX * 10) / 10,
+            maxX: Math.round(v.maxX * 10) / 10,
+            text: v.text,
+          })),
+        };
+      }),
+    };
+
+    expect(gridSummary.pageCount).toBeGreaterThanOrEqual(1);
+    expect(gridSummary).toMatchSnapshot();
   });
 });

@@ -246,7 +246,7 @@ button:disabled {
   color: var(--muted);
 }
 
-section.hidden {
+.hidden {
   display: none;
 }
 

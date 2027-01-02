@@ -1102,6 +1102,17 @@ export function validateTemplateSchema(input: unknown): ValidationResult<Templat
       });
     }
     if (
+      input.bodyLayout.firstLineIndentCells !== undefined &&
+      (!Number.isInteger(input.bodyLayout.firstLineIndentCells) ||
+        (input.bodyLayout.firstLineIndentCells as number) < 0)
+    ) {
+      errors.push({
+        path: 'bodyLayout.firstLineIndentCells',
+        code: 'INVALID_GRID_INDENT',
+        message: 'grid firstLineIndentCells must be a non-negative integer when specified.',
+      });
+    }
+    if (
       !isRecord(input.bodyLayout.gridBorder) ||
       !isNonEmptyString(input.bodyLayout.gridBorder.color) ||
       !isPositiveNumber(input.bodyLayout.gridBorder.width)

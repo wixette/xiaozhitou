@@ -9,7 +9,9 @@ import type {
   RenderCommand,
   TextRunCommand,
 } from '../ir/render.js';
+import { CanvasFontMeasurer } from '../measurer/canvas.js';
 import { MockFontMeasurer } from '../measurer/mock.js';
+import type { FontMeasurer } from '../measurer/types.js';
 import { getCanvasPreset } from '../presets/canvas.js';
 import type {
   AspectRatioLayoutSpec,
@@ -22,6 +24,7 @@ import type {
 import { validateTemplateSchema } from '../schema/validator.js';
 import { splitIntoParagraphs } from '../tokenizer/segmenter.js';
 import { expandJustifiedRuns } from './clreq.js';
+import { buildGridLinesCommand, buildGridTextCommands, layoutGridPages } from './grid-layouter.js';
 import { MeasurerHorizontalBreaker } from './measurer-breaker.js';
 import {
   computeHorizontalLineSlot,
@@ -711,59 +714,31 @@ export function layoutDocument(input: LayoutDocumentInput): DocumentRenderIR {
         })
       : [];
 
-  // Prepare body paragraph cursors for variable-width obstacle wrapping
+  // Prepare raw paragraphs & strategy
   const rawParagraphs = splitIntoParagraphs(input.body);
-  const streams: PreparedParagraphStream[] = rawParagraphs.map((para) => ({
-    stanzaIndex: para.stanzaIndex,
-    cursor: breaker.prepareParagraph(para.text, template.bodyStyle, {
-      cjkLatinGapEm: horizontalCfg.clreq.cjkLatinGapEm,
-      kinsoku: horizontalCfg.clreq.kinsoku,
-      punctuationSqueeze: horizontalCfg.clreq.punctuationSqueeze,
-      firstLineIndentPx,
-      customFonts: input.customFonts,
-    }),
-  }));
-
   const strategy = input.paginationOverride ?? template.pagination.strategy;
-  // Exact 1× lineHeight for blank-line stanza gaps preserves lined-notebook phase alignment.
-  const stanzaGap = Math.max(horizontalCfg.paragraphGap, template.bodyStyle.lineHeight);
-
-  const builtPages = paginateVariableWidthParagraphs(streams, {
-    strategy,
-    lineHeight: template.bodyStyle.lineHeight,
-    paragraphGap: horizontalCfg.paragraphGap,
-    stanzaGap,
-    minOrphanLines: template.pagination.minOrphanLines,
-    minWidowLines: template.pagination.minWidowLines,
-    getPageRect: (pageIndex) => getBodyRectForPage(aspectLayout, pageIndex),
-    getLineSlot: (pageIndex, bodyRect, yTop, yBottom) => {
-      const pageObstacles = aspectLayout.foregroundImages.filter((img) =>
-        matchesForegroundPageScope(img.pageScope, pageIndex),
-      );
-      return computeHorizontalLineSlot(bodyRect, yTop, yBottom, pageObstacles, minSlotWidth);
-    },
-  });
-
-  const totalPages = builtPages.length;
   const seed = input.imagePoolSeed ?? 0;
 
-  const pages: PageRenderIR[] = builtPages.map((builtPage, pageIndex) => {
-    const commands: RenderCommand[] = [{ type: 'background', spec: template.background }];
-
-    // Determine active foreground images for this page
+  // Shared helpers for title, foreground images, and footer page numbers across layout modes
+  const emitPageChrome = (
+    commands: RenderCommand[],
+    pageIndex: number,
+    totalPages: number,
+    emitBody: () => void,
+    bodyRectForPattern?: Rect,
+  ): void => {
     const activeImages = aspectLayout.foregroundImages.filter((img) =>
       matchesForegroundPageScope(img.pageScope, pageIndex, totalPages),
     );
     const emittedForegroundImageIds = new Set(activeImages.map((img) => img.id));
 
-    // Resolve top-level paperPattern layer (clipping out emitted non-overlay foreground images)
-    if (template.paperPattern) {
+    if (template.paperPattern && bodyRectForPattern) {
       const pp = template.paperPattern;
       const region: Rect =
         aspectLayout.paperPatternRegion ??
         (pp.region === 'canvas'
           ? { x: 0, y: 0, width: preset.logical.width, height: preset.logical.height }
-          : builtPage.bodyRect);
+          : bodyRectForPattern);
 
       const clipOutRects =
         pp.avoidForegroundImages !== false
@@ -784,7 +759,6 @@ export function layoutDocument(input: LayoutDocumentInput): DocumentRenderIR {
       commands.push(patternCmd);
     }
 
-    // Build foreground ImageDrawCommands sorted by zIndex (zIndex < 100 drawn under text; >= 100 over text)
     const imageCommands: ImageDrawCommand[] = activeImages
       .map((img, idx) => ({
         type: 'image' as const,
@@ -831,27 +805,8 @@ export function layoutDocument(input: LayoutDocumentInput): DocumentRenderIR {
       }
     }
 
-    // Body lines (each using its exact per-line slotX and slotWidth around obstacles)
-    const bodyAscentPx = template.bodyStyle.fontSize * 0.82;
-    const bodyTopLeading = Math.max(
-      0,
-      (template.bodyStyle.lineHeight - template.bodyStyle.fontSize) / 2,
-    );
-    for (const item of builtPage.items) {
-      const baselineY = item.y + bodyTopLeading + bodyAscentPx;
-      commands.push(
-        ...buildAlignedRunsForLine(
-          item.line,
-          item.slotX,
-          item.slotWidth,
-          baselineY,
-          horizontalCfg.align,
-          'body',
-          template.bodyStyle.fill,
-          template.bodyStyle.stroke,
-        ),
-      );
-    }
+    // Mode-specific body rendering commands (horizontal runs, grid lines + runs, etc.)
+    emitBody();
 
     // High-zIndex foreground stamps/overlays (zIndex >= 100)
     for (const imgCmd of imageCommands) {
@@ -912,6 +867,116 @@ export function layoutDocument(input: LayoutDocumentInput): DocumentRenderIR {
         });
       }
     }
+  };
+
+  // Mode 2 (v0.0.4): Chinese Manuscript Grid Layouter (原稿用纸)
+  if (template.bodyLayout.mode === 'grid') {
+    const gridCfg = template.bodyLayout;
+    const gridMeasurer: FontMeasurer =
+      input.measurer ??
+      (typeof document !== 'undefined' || typeof OffscreenCanvas !== 'undefined'
+        ? new CanvasFontMeasurer()
+        : new MockFontMeasurer());
+
+    const gridPages = layoutGridPages(rawParagraphs, {
+      aspectLayout,
+      gridCfg,
+      bodyStyle: template.bodyStyle,
+      strategy,
+      measurer: gridMeasurer,
+      customFonts: input.customFonts,
+    });
+    const totalPages = gridPages.length;
+
+    const pages: PageRenderIR[] = gridPages.map((gridPage, pageIndex) => {
+      const commands: RenderCommand[] = [{ type: 'background', spec: template.background }];
+      commands.push(buildGridLinesCommand(gridPage, gridCfg));
+
+      emitPageChrome(commands, pageIndex, totalPages, () => {
+        commands.push(...buildGridTextCommands(gridPage, template.bodyStyle, input.customFonts));
+      });
+
+      return {
+        pageIndex,
+        totalPages,
+        aspectRatio: ratio,
+        logicalWidth: preset.logical.width,
+        logicalHeight: preset.logical.height,
+        commands,
+      };
+    });
+
+    return {
+      templateId: template.id,
+      aspectRatio: ratio,
+      pages,
+    };
+  }
+
+  // Mode 1: Horizontal Layouter with single-side obstacle wrapping & CLREQ
+  const streams: PreparedParagraphStream[] = rawParagraphs.map((para) => ({
+    stanzaIndex: para.stanzaIndex,
+    cursor: breaker.prepareParagraph(para.text, template.bodyStyle, {
+      cjkLatinGapEm: horizontalCfg.clreq.cjkLatinGapEm,
+      kinsoku: horizontalCfg.clreq.kinsoku,
+      punctuationSqueeze: horizontalCfg.clreq.punctuationSqueeze,
+      firstLineIndentPx,
+      customFonts: input.customFonts,
+    }),
+  }));
+
+  // Exact 1× lineHeight for blank-line stanza gaps preserves lined-notebook phase alignment.
+  const stanzaGap = Math.max(horizontalCfg.paragraphGap, template.bodyStyle.lineHeight);
+
+  const builtPages = paginateVariableWidthParagraphs(streams, {
+    strategy,
+    lineHeight: template.bodyStyle.lineHeight,
+    paragraphGap: horizontalCfg.paragraphGap,
+    stanzaGap,
+    minOrphanLines: template.pagination.minOrphanLines,
+    minWidowLines: template.pagination.minWidowLines,
+    getPageRect: (pageIndex) => getBodyRectForPage(aspectLayout, pageIndex),
+    getLineSlot: (pageIndex, bodyRect, yTop, yBottom) => {
+      const pageObstacles = aspectLayout.foregroundImages.filter((img) =>
+        matchesForegroundPageScope(img.pageScope, pageIndex),
+      );
+      return computeHorizontalLineSlot(bodyRect, yTop, yBottom, pageObstacles, minSlotWidth);
+    },
+  });
+
+  const totalPages = builtPages.length;
+
+  const pages: PageRenderIR[] = builtPages.map((builtPage, pageIndex) => {
+    const commands: RenderCommand[] = [{ type: 'background', spec: template.background }];
+
+    emitPageChrome(
+      commands,
+      pageIndex,
+      totalPages,
+      () => {
+        const bodyAscentPx = template.bodyStyle.fontSize * 0.82;
+        const bodyTopLeading = Math.max(
+          0,
+          (template.bodyStyle.lineHeight - template.bodyStyle.fontSize) / 2,
+        );
+        for (const item of builtPage.items) {
+          const baselineY = item.y + bodyTopLeading + bodyAscentPx;
+          commands.push(
+            ...buildAlignedRunsForLine(
+              item.line,
+              item.slotX,
+              item.slotWidth,
+              baselineY,
+              horizontalCfg.align,
+              'body',
+              template.bodyStyle.fill,
+              template.bodyStyle.stroke,
+            ),
+          );
+        }
+      },
+      builtPage.bodyRect,
+    );
 
     return {
       pageIndex,

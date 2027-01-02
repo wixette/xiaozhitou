@@ -51,7 +51,7 @@ const CJK_CLOSE_PUNCT = new Set([
 ]);
 const CONNECT_PAIRS = new Set(['——', '……', '──']);
 const LATIN_WORD_CHAR_RE = /^[A-Za-z0-9À-ÖØ-öø-ÿ]$/;
-const LATIN_INTERNAL_JOIN_RE = /^['’\-._/]$/;
+const LATIN_INTERNAL_JOIN_RE = /^['’\-._/:]$/;
 
 const graphemeSegmenter = new Intl.Segmenter('zh', { granularity: 'grapheme' });
 
