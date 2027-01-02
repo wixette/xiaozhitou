@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 288 360" width="288" height="360">
+  <title>Botanical editorial illustration</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#E9EFE7"/>
+      <stop offset="100%" stop-color="#D7E2D4"/>
+    </linearGradient>
+  </defs>
+  <rect width="288" height="360" fill="url(#bg)"/>
+  <circle cx="210" cy="96" r="54" fill="#F6F2E9" opacity="0.7"/>
+  <path d="M98 318 C118 240, 140 165, 190 88" fill="none" stroke="#3F654F" stroke-width="4" stroke-linecap="round"/>
+  <path d="M126 244 C82 232, 64 196, 86 168 C116 176, 134 206, 126 244 Z" fill="#5D876E"/>
+  <path d="M150 188 C194 176, 224 148, 212 114 C178 118, 152 148, 150 188 Z" fill="#476F58"/>
+  <path d="M168 134 C132 118, 118 82, 142 54 C168 68, 180 100, 168 134 Z" fill="#6F9A80"/>
+  <path d="M108 286 C152 274, 186 248, 178 214 C144 218, 114 246, 108 286 Z" fill="#7EA68D"/>
+  <circle cx="190" cy="88" r="7" fill="#C97D5D"/>
+  <circle cx="204" cy="100" r="5" fill="#D99B78"/>
+</svg>

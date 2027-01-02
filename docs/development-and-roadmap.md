@@ -131,13 +131,14 @@ main (始终可构建、CI 全绿、仅通过 PR 合并，受保护分支)
 
 ## 5. 当前进度提示
 
-- **当前所在分支**：`dev-v0.0.2`
+- **当前所在分支**：`dev-v0.0.3`
 - **已发布**：
   - [x] `v0.0.1` Pre-release（基线文档、工程骨架、CanvasPreset / TemplateSchema / RenderIR、CI & Release 工作流）
-- **已完成（`v0.0.2` MVP，待 PR Review 与手工验收）**：
-  - [x] Stage 1：原生 `Intl.Segmenter` 中西文脚本分词器与分节段落切分
-  - [x] Stage 2：首批 4 套 SIL OFL 1.1 WebFont（`noto-serif-sc` / `lxgw-wenkai` / `lora` / `inter`）接入、`ensureFontsLoaded` 分片就绪保证与 `CanvasFontMeasurer` 缓存
-  - [x] Stage 3：`@chenglou/pretext/rich-inline` 浏览器横排引擎 + 确定性 `MeasurerHorizontalBreaker` + 3 种前向分页策略（`greedy` 逐行填满 / `paragraph` / `stanza`，默认 `minOrphanLines = 1, minWidowLines = 1`）
-  - [x] Stage 4：原生 Canvas 2D 渲染器（含 4 种矢量底纹与 `even-odd` 裁切、双倍圆角中文描边）与单离屏 Canvas 串行 `2×/3×` PNG 多图导出
-  - [x] 单元测试（36 用例，覆盖率 > 90%）、Playwright 无头浏览器冒烟 E2E 测试与实时预览/导出 Web 调试台
-- **下一步**：完成 `v0.0.2` 人工 Review、本地预览与导出验收并确认 CI 全绿后，创建 PR 合并至 `main` 并发布 `v0.0.2` Pre-release；随后进入 `v0.0.3`（贴边单侧绕图 + CLREQ 中文微调）。
+  - [x] `v0.0.2` Pre-release（端到端横排 MVP 闭环、4 套 OFL WebFont、Canvas 2D 高清多图导出、视觉与几何分层 Schema 重构）
+- **已完成（`v0.0.3`，待 PR Review 与手工验收）**：
+  - [x] 前景图单侧障碍物求解器（矩形 / 圆形 / 凸多边形 `wrap`、跳过整行 `skip`、文字覆盖 `overlay`、极窄槽位过滤）
+  - [x] `@chenglou/pretext` 与 `MeasurerHorizontalBreaker` 逐行变宽游标（`ParagraphLineCursor`）及前景图与底纹避让同步输出
+  - [x] CLREQ 中文排版微调（连续全角标点挤压、行首/行尾/双字连体禁则、`justify` 均匀分布）
+  - [x] 首批 5 个原创 Apache-2.0 样例 SVG 素材与图片预加载器
+  - [x] 障碍物单测、CLREQ 单测、`PageRenderIR` 快照测试、扩展 Playwright E2E 与 Web 一键切换绕图/跳过/覆盖/圆形绕排验证台
+- **下一步**：完成 `v0.0.3` 人工 Review 与手工验证并确认 CI 全绿后，创建 PR 合并至 `main` 并发布 `v0.0.3` Pre-release；随后进入 `v0.0.4`（中文稿纸模式）。

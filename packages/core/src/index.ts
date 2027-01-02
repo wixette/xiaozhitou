@@ -24,13 +24,28 @@ export type {
   RenderCommand,
   TextRunCommand,
 } from './ir/render.js';
+export {
+  applyPunctuationSqueeze,
+  expandJustifiedRuns,
+  getConsecutivePunctSqueezeEm,
+} from './layout/clreq.js';
 export { MeasurerHorizontalBreaker } from './layout/measurer-breaker.js';
+export {
+  computeHorizontalLineSlot,
+  computeObstacleHorizontalSpan,
+  type HorizontalInterval,
+  type HorizontalSlot,
+  matchesForegroundPageScope,
+  normalizeImageMargin,
+  resolveForegroundImageSrc,
+} from './layout/obstacles.js';
 export {
   computePatternClipOutRects,
   formatPageNumber,
   layoutDocument,
   type PaginateOptions,
   paginateParagraphs,
+  toChineseNumeral,
 } from './layout/paginator.js';
 export { canUsePretextInRuntime, PretextHorizontalBreaker } from './layout/pretext-breaker.js';
 export type {
@@ -40,6 +55,7 @@ export type {
   LaidOutParagraph,
   LaidOutRun,
   LayoutDocumentInput,
+  ParagraphLineCursor,
 } from './layout/types.js';
 export { CanvasFontMeasurer, type CanvasMeasureContextLike } from './measurer/canvas.js';
 export { MockFontMeasurer, type MockFontMeasurerOptions } from './measurer/mock.js';
@@ -65,6 +81,7 @@ export {
   type ExportImageFormat,
   exportDocumentToBlobs,
 } from './renderer/exporter.js';
+export { collectDocumentImageUrls, loadImageMap } from './renderer/images.js';
 export type {
   AspectRatioLayoutSpec,
   AspectTitleLayout,
@@ -83,6 +100,8 @@ export type {
   ImageSourceSpec,
   ObstacleShape,
   Padding,
+  PageNumberFormat,
+  PageNumberNumeral,
   PageNumberSpec,
   PageScope,
   PaginationConfig,

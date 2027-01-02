@@ -21,11 +21,16 @@ All built-in WebFonts are distributed as pre-sliced `unicode-range` `.woff2` sub
 
 ## 2. Preset Template Images & Visual Assets
 
-> _No raster or external template images are bundled yet in `v0.0.1`. All future template assets will be registered below._
+All sample vector illustrations currently bundled under `apps/web/public/assets/samples/` are original first-party SVG assets created for **xiaozhitou**.
 
 | Asset Path | Description | License | Author / Source |
 |---|---|---|---|
-| _(TBD in v0.0.3+)_ | — | — | — |
+| `apps/web/public/assets/samples/editorial-botanical.svg` | Botanical illustration for editorial horizontal wrap template | Apache-2.0 | xiaozhitou Authors (original) |
+| `apps/web/public/assets/samples/editorial-circle.svg` | Circular botanical badge for circular wrap demonstration | Apache-2.0 | xiaozhitou Authors (original) |
+| `apps/web/public/assets/samples/editorial-banner.svg` | Minimalist twilight ridge landscape banner for skip-row demonstration | Apache-2.0 | xiaozhitou Authors (original) |
+| `apps/web/public/assets/samples/notebook-coffee.svg` | Morning coffee polaroid illustration for lined notebook template | Apache-2.0 | xiaozhitou Authors (original) |
+| `apps/web/public/assets/samples/grid-stamp.svg` | Traditional red seal stamp for manuscript grid template | Apache-2.0 | xiaozhitou Authors (original) |
+| `apps/web/public/assets/samples/ink-mist.svg` | Soft ink mountain mist backdrop for vertical poetry template | Apache-2.0 | xiaozhitou Authors (original) |
 
 ---
 

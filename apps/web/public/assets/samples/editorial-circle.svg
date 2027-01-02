@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 280" width="280" height="280">
+  <title>Circular botanical emblem</title>
+  <defs>
+    <radialGradient id="sun" cx="42%" cy="38%" r="60%">
+      <stop offset="0%" stop-color="#F6E6CE"/>
+      <stop offset="100%" stop-color="#DFC4A1"/>
+    </radialGradient>
+  </defs>
+  <circle cx="140" cy="140" r="138" fill="url(#sun)"/>
+  <circle cx="140" cy="140" r="128" fill="none" stroke="#9C7A52" stroke-width="2" stroke-dasharray="5 5" opacity="0.6"/>
+  <path d="M84 198 C108 158, 134 118, 178 78" fill="none" stroke="#4D6E59" stroke-width="4" stroke-linecap="round"/>
+  <path d="M116 154 C84 148, 72 122, 92 102 C114 108, 124 130, 116 154 Z" fill="#5D876E"/>
+  <path d="M144 126 C176 116, 198 96, 188 70 C162 74, 144 98, 144 126 Z" fill="#3F654F"/>
+  <circle cx="178" cy="78" r="6" fill="#C97D5D"/>
+  <text x="140" y="226" text-anchor="middle" font-family="serif" font-size="18" fill="#6E5539" letter-spacing="3">XIAOZHITOU</text>
+</svg>

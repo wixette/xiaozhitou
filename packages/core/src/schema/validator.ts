@@ -1204,6 +1204,37 @@ export function validateTemplateSchema(input: unknown): ValidationResult<Templat
         message: 'pageNumber must be an object with boolean enabled.',
       });
     } else if (input.pageNumber.enabled) {
+      if (input.pageNumber.format !== 'current' && input.pageNumber.format !== 'current-total') {
+        errors.push({
+          path: 'pageNumber.format',
+          code: 'INVALID_PAGE_NUMBER_FORMAT',
+          message: 'pageNumber.format must be "current" or "current-total".',
+        });
+      }
+      if (
+        input.pageNumber.numeral !== undefined &&
+        input.pageNumber.numeral !== 'arabic' &&
+        input.pageNumber.numeral !== 'roman' &&
+        input.pageNumber.numeral !== 'chinese'
+      ) {
+        errors.push({
+          path: 'pageNumber.numeral',
+          code: 'INVALID_PAGE_NUMBER_NUMERAL',
+          message: 'pageNumber.numeral must be "arabic", "roman", or "chinese".',
+        });
+      }
+      if (
+        input.pageNumber.pattern !== undefined &&
+        (typeof input.pageNumber.pattern !== 'string' ||
+          input.pageNumber.pattern.trim().length === 0 ||
+          input.pageNumber.pattern.length > 32)
+      ) {
+        errors.push({
+          path: 'pageNumber.pattern',
+          code: 'INVALID_PAGE_NUMBER_PATTERN',
+          message: 'pageNumber.pattern must be a non-empty string up to 32 characters.',
+        });
+      }
       validateTextStyle(
         input.pageNumber.style,
         'pageNumber.style',

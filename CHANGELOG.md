@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.3] - 2027-01-02
+
+### Added
+- **Single-Side Obstacle Wrapping & Foreground Image Rendering**: Implemented `computeHorizontalLineSlot` and `computeObstacleHorizontalSpan` supporting `rect`, `circle`, and convex `polygon` obstacles with narrow-slot filtering (`minSlotWidth`), `skip` whole-row avoidance (staying phase-locked to `lineHeight` ruled grids), and `overlay` rendering.
+- **Variable-Width Line Cursor (`ParagraphLineCursor`)**: Added cloneable variable-width cursors to both `PretextHorizontalBreaker` (`@chenglou/pretext/rich-inline`) and `MeasurerHorizontalBreaker` so horizontal paragraphs flow seamlessly around left/right obstacles across pages under `greedy`, `paragraph`, and `stanza` pagination.
+- **CLREQ Publication-Grade Chinese Polish**: Added consecutive full-width CJK punctuation compression (`applyPunctuationSqueeze`), enhanced `justify` inter-character/inter-word slack distribution (`expandJustifiedRuns`), and stricter kinsoku handling including indivisible double marks (`——`, `……`).
+- **Original First-Party Sample SVG Assets & Image Preloader**: Added 5 original Apache-2.0 SVG sample assets in `apps/web/public/assets/samples/` (registered in `THIRD_PARTY_LICENSES.md`) and `collectDocumentImageUrls` / `loadImageMap` helpers.
+- **Interactive v0.0.3 Web Studio & IR Snapshot Tests**: Added one-click foreground interaction toggles (`wrap` / `wrap-circle` / `skip` / `overlay` / `none`), orthogonal `PageNumberSpec` (`format` × `numeral` + optional `{current}`/`{total}` `pattern`, with Chinese `current-total` naturally defaulting to `第{current}页，共{total}页` and `SAMPLE_NOTEBOOK_RULED` showcasing `第一页，共二页`), and dense punctuation sample toggle in `apps/web`, plus `obstacles.test.ts`, `clreq.test.ts`, `ir-snapshot.test.ts`, and expanded Playwright E2E coverage.
+
 ## [0.0.2] - 2027-01-01
 
 ### Added

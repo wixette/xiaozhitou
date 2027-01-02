@@ -39,7 +39,10 @@ export function collectTemplateFontRequests(
   customFonts?: Readonly<Record<string, FontMetadata>>,
 ): FontLoadRequest[] {
   const layout = template.layouts[aspectRatio];
-  const uniqueAll = extractUniqueChars(`${titleText}${bodyText}0123456789/一二三四五六七八九十`);
+  const pagePatternChars = template.pageNumber?.pattern ?? '';
+  const uniqueAll = extractUniqueChars(
+    `${titleText}${bodyText}0123456789/IVXLCDM零一二三四五六七八九十百第页共，${pagePatternChars}`,
+  );
   const sample = uniqueAll.length > 0 ? uniqueAll : '小纸头Aa';
 
   const dedup = new Map<string, FontLoadRequest>();

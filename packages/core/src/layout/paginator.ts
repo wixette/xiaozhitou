@@ -3,6 +3,7 @@
 import { formatStyleFontForScript } from '../fonts/registry.js';
 import type {
   DocumentRenderIR,
+  ImageDrawCommand,
   PageRenderIR,
   PaperPatternCommand,
   RenderCommand,
@@ -13,25 +14,36 @@ import { getCanvasPreset } from '../presets/canvas.js';
 import type {
   AspectRatioLayoutSpec,
   ForegroundImageSpec,
-  Padding,
+  PageNumberNumeral,
   PageNumberSpec,
   PaginationStrategy,
   Rect,
 } from '../schema/template.js';
 import { validateTemplateSchema } from '../schema/validator.js';
 import { splitIntoParagraphs } from '../tokenizer/segmenter.js';
+import { expandJustifiedRuns } from './clreq.js';
 import { MeasurerHorizontalBreaker } from './measurer-breaker.js';
+import {
+  computeHorizontalLineSlot,
+  type HorizontalSlot,
+  matchesForegroundPageScope,
+  normalizeImageMargin,
+  resolveForegroundImageSrc,
+} from './obstacles.js';
 import { canUsePretextInRuntime, PretextHorizontalBreaker } from './pretext-breaker.js';
 import type {
   HorizontalLineBreaker,
   LaidOutLine,
   LaidOutParagraph,
   LayoutDocumentInput,
+  ParagraphLineCursor,
 } from './types.js';
 
 interface PageBodyItem {
   readonly line: LaidOutLine;
   readonly y: number;
+  readonly slotX: number;
+  readonly slotWidth: number;
 }
 
 interface BuiltPage {
@@ -66,7 +78,7 @@ function toRoman(num: number): string {
   return out;
 }
 
-function toChineseNumeral(num: number): string {
+export function toChineseNumeral(num: number): string {
   const digits = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
   const n = Math.max(1, Math.floor(num));
   if (n < 10) return digits[n] as string;
@@ -76,50 +88,46 @@ function toChineseNumeral(num: number): string {
     const ones = n % 10;
     return `${digits[tens] as string}十${ones === 0 ? '' : (digits[ones] as string)}`;
   }
+  if (n < 1000) {
+    const hundreds = Math.floor(n / 100);
+    const rem = n % 100;
+    if (rem === 0) return `${digits[hundreds] as string}百`;
+    if (rem < 10) return `${digits[hundreds] as string}百零${digits[rem] as string}`;
+    const tens = Math.floor(rem / 10);
+    const ones = rem % 10;
+    return `${digits[hundreds] as string}百${digits[tens] as string}十${ones === 0 ? '' : (digits[ones] as string)}`;
+  }
   return String(n);
+}
+
+function formatSinglePageNumber(num: number, numeral: PageNumberNumeral): string {
+  switch (numeral) {
+    case 'arabic':
+      return String(num);
+    case 'roman':
+      return toRoman(num);
+    case 'chinese':
+      return toChineseNumeral(num);
+  }
 }
 
 export function formatPageNumber(
   pageIndex: number,
   totalPages: number,
   format: PageNumberSpec['format'],
+  numeral: PageNumberNumeral = 'arabic',
+  pattern?: string,
 ): string {
-  const current = pageIndex + 1;
-  switch (format) {
-    case 'current':
-      return String(current);
-    case 'current-total':
-      return `${current} / ${totalPages}`;
-    case 'roman':
-      return toRoman(current);
-    case 'chinese':
-      return toChineseNumeral(current);
-  }
-}
-
-function normalizeMargin(margin: number | Padding | undefined): Padding {
-  if (typeof margin === 'number') {
-    return { top: margin, right: margin, bottom: margin, left: margin };
-  }
-  if (margin) return margin;
-  return { top: 12, right: 12, bottom: 12, left: 12 };
-}
-
-function matchesPageScope(
-  scope: ForegroundImageSpec['pageScope'],
-  pageIndex: number,
-  totalPages: number,
-): boolean {
-  switch (scope) {
-    case 'all':
-      return true;
-    case 'first':
-      return pageIndex === 0;
-    case 'last':
-      return pageIndex === totalPages - 1;
-    case 'middle':
-      return pageIndex > 0 && pageIndex < totalPages - 1;
-  }
+  const currentStr = formatSinglePageNumber(pageIndex + 1, numeral);
+  const totalStr = formatSinglePageNumber(totalPages, numeral);
+  const resolvedPattern =
+    pattern ??
+    (format === 'current-total'
+      ? numeral === 'chinese'
+        ? '第{current}页，共{total}页'
+        : '{current} / {total}'
+      : '{current}');
+  return resolvedPattern.replaceAll('{current}', currentStr).replaceAll('{total}', totalStr);
 }
 
 export function computePatternClipOutRects(
@@ -132,8 +140,8 @@ export function computePatternClipOutRects(
   for (const img of foregroundImages) {
     if (!emittedImageIds.has(img.id)) continue;
     if (img.interaction === 'overlay') continue;
-    if (!matchesPageScope(img.pageScope, pageIndex, totalPages)) continue;
-    const m = normalizeMargin(img.margin);
+    if (!matchesForegroundPageScope(img.pageScope, pageIndex, totalPages)) continue;
+    const m = normalizeImageMargin(img.margin);
     clipOutRects.push({
       x: img.renderRect.x - m.left,
       y: img.renderRect.y - m.top,
@@ -170,8 +178,8 @@ export interface PaginateOptions {
 }
 
 /**
- * Forward deterministic paginator implementing 'greedy', 'paragraph', and 'stanza' strategies
- * (ADR-006: strictly single-pass forward progression, zero global backtracking).
+ * Forward deterministic fixed-width paginator implementing 'greedy', 'paragraph', and 'stanza'
+ * strategies (kept for direct unit testing & non-obstacle flows).
  */
 export function paginateParagraphs(
   paragraphs: readonly LaidOutParagraph[],
@@ -215,8 +223,12 @@ export function paginateParagraphs(
           gap = 0;
           continue;
         }
-        // Guaranteed forward progress even if page height < 1 lineHeight
-        state.page.items.push({ line: lines[idx] as LaidOutLine, y: state.cursorY });
+        state.page.items.push({
+          line: lines[idx] as LaidOutLine,
+          y: state.cursorY,
+          slotX: state.page.bodyRect.x,
+          slotWidth: state.page.bodyRect.width,
+        });
         state.cursorY += options.lineHeight;
         idx += 1;
         gap = 0;
@@ -225,7 +237,6 @@ export function paginateParagraphs(
 
       const remainingLines = lines.length - idx;
 
-      // Orphan guard: avoid leaving fewer than minOrphanLines of a new paragraph at page bottom
       if (
         idx === 0 &&
         state.page.items.length > 0 &&
@@ -239,7 +250,6 @@ export function paginateParagraphs(
 
       let take = Math.min(fitCount, remainingLines);
 
-      // Widow guard: avoid stranding fewer than minWidowLines at the top of the next page
       const leftOver = remainingLines - take;
       if (leftOver > 0 && leftOver < options.minWidowLines) {
         const adjustedTake = remainingLines - options.minWidowLines;
@@ -255,7 +265,12 @@ export function paginateParagraphs(
       state.cursorY += gap;
       gap = 0;
       for (let k = 0; k < take; k += 1) {
-        state.page.items.push({ line: lines[idx + k] as LaidOutLine, y: state.cursorY });
+        state.page.items.push({
+          line: lines[idx + k] as LaidOutLine,
+          y: state.cursorY,
+          slotX: state.page.bodyRect.x,
+          slotWidth: state.page.bodyRect.width,
+        });
         state.cursorY += options.lineHeight;
       }
       idx += take;
@@ -289,7 +304,6 @@ export function paginateParagraphs(
     return pages;
   }
 
-  // Strategy: 'stanza' — keep paragraphs sharing the same stanzaIndex together on one page when possible.
   let i = 0;
   while (i < paragraphs.length) {
     const stanzaId = (paragraphs[i] as LaidOutParagraph).stanzaIndex;
@@ -319,8 +333,280 @@ export function paginateParagraphs(
   return pages;
 }
 
+interface PreparedParagraphStream {
+  readonly stanzaIndex: number;
+  readonly cursor: ParagraphLineCursor;
+}
+
+interface VariableWidthPaginateOptions extends PaginateOptions {
+  readonly getLineSlot: (
+    pageIndex: number,
+    bodyRect: Rect,
+    yTop: number,
+    yBottom: number,
+  ) => HorizontalSlot | null;
+}
+
+/**
+ * Variable-width forward deterministic paginator supporting per-line single-side wrap and skip
+ * obstacles across all 3 pagination strategies (greedy / paragraph / stanza).
+ */
+function paginateVariableWidthParagraphs(
+  streams: readonly PreparedParagraphStream[],
+  options: VariableWidthPaginateOptions,
+): BuiltPage[] {
+  const pages: BuiltPage[] = [];
+
+  const startNewPage = (): {
+    pageIndex: number;
+    page: BuiltPage;
+    cursorY: number;
+    maxY: number;
+  } => {
+    const pageIndex = pages.length;
+    const bodyRect = options.getPageRect(pageIndex);
+    const page: BuiltPage = { bodyRect, items: [] };
+    pages.push(page);
+    return { pageIndex, page, cursorY: bodyRect.y, maxY: bodyRect.y + bodyRect.height };
+  };
+
+  let state = startNewPage();
+  let lastStanzaIndex: number | undefined;
+
+  const gapBeforeParagraph = (stanzaIndex: number): number => {
+    if (state.page.items.length === 0) return 0;
+    if (lastStanzaIndex !== undefined && stanzaIndex !== lastStanzaIndex) {
+      return options.stanzaGap;
+    }
+    return options.paragraphGap;
+  };
+
+  /**
+   * Simulates laying out a group of paragraphs on the current page from startY to check if the
+   * entire group fits without spilling onto a new page.
+   */
+  const tryFitGroupOnCurrentPage = (
+    group: readonly PreparedParagraphStream[],
+    leadingGap: number,
+  ): { fits: boolean; items: PageBodyItem[]; endY: number } => {
+    let y = state.cursorY + leadingGap;
+    const placed: PageBodyItem[] = [];
+
+    for (let g = 0; g < group.length; g += 1) {
+      if (g > 0) {
+        y += options.paragraphGap;
+      }
+      const probe = (group[g] as PreparedParagraphStream).cursor.clone();
+      while (!probe.isDone()) {
+        // Advance past blocked rows while preserving lineHeight rhythm
+        let slot: HorizontalSlot | null = null;
+        while (y + options.lineHeight <= state.maxY + 0.001) {
+          slot = options.getLineSlot(
+            state.pageIndex,
+            state.page.bodyRect,
+            y,
+            y + options.lineHeight,
+          );
+          if (slot) break;
+          y += options.lineHeight;
+        }
+        if (!slot) {
+          return { fits: false, items: [], endY: y };
+        }
+        const line = probe.nextLine(slot.width);
+        if (!line) break;
+        placed.push({ line, y, slotX: slot.x, slotWidth: slot.width });
+        y += options.lineHeight;
+      }
+    }
+
+    return { fits: true, items: placed, endY: y };
+  };
+
+  /**
+   * Greedily consumes a single paragraph cursor across one or more pages, respecting
+   * obstacles, skip rows, and optional minOrphanLines / minWidowLines guards.
+   */
+  const placeStreamGreedy = (stream: PreparedParagraphStream): void => {
+    const cursor = stream.cursor.clone();
+    if (cursor.isDone()) return;
+
+    let isParaStart = true;
+    let gap = gapBeforeParagraph(stream.stanzaIndex);
+    let safetyPages = 0;
+
+    while (!cursor.isDone() && safetyPages < 500) {
+      safetyPages += 1;
+      const startY = state.cursorY + gap;
+
+      // Collect all available horizontal slots remaining on the current page from startY
+      const slots: Array<{ y: number; slot: HorizontalSlot }> = [];
+      for (let y = startY; y + options.lineHeight <= state.maxY + 0.001; y += options.lineHeight) {
+        const slot = options.getLineSlot(
+          state.pageIndex,
+          state.page.bodyRect,
+          y,
+          y + options.lineHeight,
+        );
+        if (slot) {
+          slots.push({ y, slot });
+        }
+      }
+
+      if (slots.length === 0) {
+        if (state.page.items.length > 0) {
+          state = startNewPage();
+          gap = 0;
+          continue;
+        }
+        // Guaranteed forward progress on an empty page even if obstacles cover full height
+        const line = cursor.nextLine(state.page.bodyRect.width);
+        if (!line) break;
+        state.page.items.push({
+          line,
+          y: state.cursorY,
+          slotX: state.page.bodyRect.x,
+          slotWidth: state.page.bodyRect.width,
+        });
+        state.cursorY += options.lineHeight;
+        isParaStart = false;
+        gap = 0;
+        continue;
+      }
+
+      // Trial-consume onto available slots of this page to check orphan/widow thresholds
+      const trial = cursor.clone();
+      const trialPlaced: PageBodyItem[] = [];
+      for (const s of slots) {
+        const line = trial.nextLine(s.slot.width);
+        if (!line) break;
+        trialPlaced.push({ line, y: s.y, slotX: s.slot.x, slotWidth: s.slot.width });
+      }
+
+      if (trialPlaced.length === 0) break;
+
+      const finishedParagraph = trial.isDone();
+      let takeCount = trialPlaced.length;
+
+      if (!finishedParagraph) {
+        // Count how many lines remain if placed on a fresh page (only needed when widow guard > 1)
+        let leftOver = 0;
+        if (options.minWidowLines > 1) {
+          const remProbe = trial.clone();
+          const nextRect = options.getPageRect(state.pageIndex + 1);
+          while (leftOver < options.minWidowLines && !remProbe.isDone()) {
+            const l = remProbe.nextLine(nextRect.width);
+            if (!l) break;
+            leftOver += 1;
+          }
+        }
+
+        // Orphan guard
+        if (isParaStart && state.page.items.length > 0 && takeCount < options.minOrphanLines) {
+          state = startNewPage();
+          gap = 0;
+          continue;
+        }
+
+        // Widow guard
+        if (options.minWidowLines > 1 && leftOver > 0 && leftOver < options.minWidowLines) {
+          const needPull = options.minWidowLines - leftOver;
+          const adjusted = takeCount - needPull;
+          if (adjusted >= options.minOrphanLines) {
+            takeCount = adjusted;
+          } else if (isParaStart && state.page.items.length > 0) {
+            state = startNewPage();
+            gap = 0;
+            continue;
+          }
+        }
+      }
+
+      // Commit takeCount lines from the real cursor
+      let lastCommittedY = startY;
+      for (let k = 0; k < takeCount; k += 1) {
+        const slotEntry = slots[k] as { y: number; slot: HorizontalSlot };
+        const line = cursor.nextLine(slotEntry.slot.width);
+        if (!line) break;
+        state.page.items.push({
+          line,
+          y: slotEntry.y,
+          slotX: slotEntry.slot.x,
+          slotWidth: slotEntry.slot.width,
+        });
+        lastCommittedY = slotEntry.y + options.lineHeight;
+      }
+
+      state.cursorY = lastCommittedY;
+      isParaStart = false;
+      gap = 0;
+
+      if (!cursor.isDone()) {
+        state = startNewPage();
+      }
+    }
+
+    lastStanzaIndex = stream.stanzaIndex;
+  };
+
+  if (options.strategy === 'greedy') {
+    for (const stream of streams) {
+      placeStreamGreedy(stream);
+    }
+    return pages;
+  }
+
+  if (options.strategy === 'paragraph') {
+    for (const stream of streams) {
+      if (stream.cursor.isDone()) continue;
+      const gap = gapBeforeParagraph(stream.stanzaIndex);
+      if (state.page.items.length > 0) {
+        const trial = tryFitGroupOnCurrentPage([stream], gap);
+        if (trial.fits) {
+          state.page.items.push(...trial.items);
+          state.cursorY = trial.endY;
+          lastStanzaIndex = stream.stanzaIndex;
+          continue;
+        }
+        state = startNewPage();
+      }
+      placeStreamGreedy(stream);
+    }
+    return pages;
+  }
+
+  // Strategy: 'stanza'
+  let i = 0;
+  while (i < streams.length) {
+    const stanzaId = (streams[i] as PreparedParagraphStream).stanzaIndex;
+    const group: PreparedParagraphStream[] = [];
+    while (i < streams.length && (streams[i] as PreparedParagraphStream).stanzaIndex === stanzaId) {
+      group.push(streams[i] as PreparedParagraphStream);
+      i += 1;
+    }
+
+    const gap = gapBeforeParagraph(stanzaId);
+    if (state.page.items.length > 0) {
+      const trial = tryFitGroupOnCurrentPage(group, gap);
+      if (trial.fits) {
+        state.page.items.push(...trial.items);
+        state.cursorY = trial.endY;
+        lastStanzaIndex = stanzaId;
+        continue;
+      }
+      state = startNewPage();
+    }
+
+    for (const stream of group) {
+      placeStreamGreedy(stream);
+    }
+  }
+
+  return pages;
+}
+
 function buildAlignedRunsForLine(
-  line: LaidOutLine,
+  rawLine: LaidOutLine,
   rectX: number,
   rectWidth: number,
   baselineY: number,
@@ -329,6 +615,8 @@ function buildAlignedRunsForLine(
   fill: string,
   stroke: TextRunCommand['stroke'],
 ): TextRunCommand[] {
+  const line = align === 'justify' ? expandJustifiedRuns(rawLine, rectWidth) : rawLine;
+
   let startX = rectX;
   if (align === 'center') {
     startX = rectX + Math.max(0, (rectWidth - line.width) / 2);
@@ -336,17 +624,10 @@ function buildAlignedRunsForLine(
     startX = rectX + Math.max(0, rectWidth - line.width);
   }
 
-  // Mild inter-run spacing distribution for horizontal justify on non-final lines
-  const slack =
-    align === 'justify' && !line.isParagraphEnd && line.runs.length > 1 && line.width < rectWidth
-      ? Math.min(rectWidth - line.width, rectWidth * 0.15)
-      : 0;
-  const extraPerGap = slack > 0 ? slack / (line.runs.length - 1) : 0;
-
-  return line.runs.map((run, idx) => ({
+  return line.runs.map((run) => ({
     type: 'text-run',
     text: run.text,
-    x: Math.round((startX + run.xOffset + extraPerGap * idx) * 1000) / 1000,
+    x: Math.round((startX + run.xOffset) * 1000) / 1000,
     y: Math.round((baselineY + run.baselineOffsetPx) * 1000) / 1000,
     fontFamily: run.fontFamily,
     fontSize: run.fontSize,
@@ -359,8 +640,9 @@ function buildAlignedRunsForLine(
 }
 
 /**
- * End-to-end horizontal layout pipeline: validates template, breaks title & body paragraphs,
- * paginates deterministically, and emits complete PageRenderIR[] for Canvas 2D rendering.
+ * End-to-end horizontal layout pipeline: validates template, prepares title & body paragraphs,
+ * performs single-side obstacle wrapping (rect/circle/polygon), skip-row and overlay handling,
+ * applies CLREQ polish, paginates deterministically, and emits complete PageRenderIR[].
  */
 export function layoutDocument(input: LayoutDocumentInput): DocumentRenderIR {
   const validation = validateTemplateSchema(input.template);
@@ -405,6 +687,7 @@ export function layoutDocument(input: LayoutDocumentInput): DocumentRenderIR {
         };
 
   const firstLineIndentPx = (horizontalCfg.firstLineIndentEm ?? 0) * template.bodyStyle.fontSize;
+  const minSlotWidth = Math.max(template.bodyStyle.fontSize * 3, 60);
 
   // Layout title lines (page 0): visual style from top-level titleStyle, geometry/size from aspectLayout.title
   const titleTrimmed = input.title.trim();
@@ -422,28 +705,30 @@ export function layoutDocument(input: LayoutDocumentInput): DocumentRenderIR {
       ? breaker.breakParagraph(titleTrimmed, aspectLayout.title.bounds.width, effectiveTitleStyle, {
           cjkLatinGapEm: horizontalCfg.clreq.cjkLatinGapEm,
           kinsoku: horizontalCfg.clreq.kinsoku,
+          punctuationSqueeze: horizontalCfg.clreq.punctuationSqueeze,
           firstLineIndentPx: 0,
           customFonts: input.customFonts,
         })
       : [];
 
-  // Layout body paragraphs
+  // Prepare body paragraph cursors for variable-width obstacle wrapping
   const rawParagraphs = splitIntoParagraphs(input.body);
-  const laidOutParagraphs: LaidOutParagraph[] = rawParagraphs.map((para) => ({
+  const streams: PreparedParagraphStream[] = rawParagraphs.map((para) => ({
     stanzaIndex: para.stanzaIndex,
-    lines: breaker.breakParagraph(para.text, aspectLayout.bodyBounds.width, template.bodyStyle, {
+    cursor: breaker.prepareParagraph(para.text, template.bodyStyle, {
       cjkLatinGapEm: horizontalCfg.clreq.cjkLatinGapEm,
       kinsoku: horizontalCfg.clreq.kinsoku,
+      punctuationSqueeze: horizontalCfg.clreq.punctuationSqueeze,
       firstLineIndentPx,
       customFonts: input.customFonts,
     }),
   }));
 
   const strategy = input.paginationOverride ?? template.pagination.strategy;
-  // Use exact 1× lineHeight for blank-line stanza gaps so lined-notebook baselines stay phase-locked
-  // with ruled-horizontal paper patterns across all paragraphs and pages (zero cumulative drift).
+  // Exact 1× lineHeight for blank-line stanza gaps preserves lined-notebook phase alignment.
   const stanzaGap = Math.max(horizontalCfg.paragraphGap, template.bodyStyle.lineHeight);
-  const builtPages = paginateParagraphs(laidOutParagraphs, {
+
+  const builtPages = paginateVariableWidthParagraphs(streams, {
     strategy,
     lineHeight: template.bodyStyle.lineHeight,
     paragraphGap: horizontalCfg.paragraphGap,
@@ -451,17 +736,27 @@ export function layoutDocument(input: LayoutDocumentInput): DocumentRenderIR {
     minOrphanLines: template.pagination.minOrphanLines,
     minWidowLines: template.pagination.minWidowLines,
     getPageRect: (pageIndex) => getBodyRectForPage(aspectLayout, pageIndex),
+    getLineSlot: (pageIndex, bodyRect, yTop, yBottom) => {
+      const pageObstacles = aspectLayout.foregroundImages.filter((img) =>
+        matchesForegroundPageScope(img.pageScope, pageIndex),
+      );
+      return computeHorizontalLineSlot(bodyRect, yTop, yBottom, pageObstacles, minSlotWidth);
+    },
   });
 
   const totalPages = builtPages.length;
+  const seed = input.imagePoolSeed ?? 0;
 
   const pages: PageRenderIR[] = builtPages.map((builtPage, pageIndex) => {
     const commands: RenderCommand[] = [{ type: 'background', spec: template.background }];
-    // Foreground image rendering & single-side wrapping are wired in v0.0.3; only emitted images
-    // may punch clip-out rects into paper patterns (prevents phantom holes on unrendered images).
-    const emittedForegroundImageIds = new Set<string>();
 
-    // Resolve top-level paperPattern layer (with optional per-ratio paperPatternRegion override)
+    // Determine active foreground images for this page
+    const activeImages = aspectLayout.foregroundImages.filter((img) =>
+      matchesForegroundPageScope(img.pageScope, pageIndex, totalPages),
+    );
+    const emittedForegroundImageIds = new Set(activeImages.map((img) => img.id));
+
+    // Resolve top-level paperPattern layer (clipping out emitted non-overlay foreground images)
     if (template.paperPattern) {
       const pp = template.paperPattern;
       const region: Rect =
@@ -487,6 +782,25 @@ export function layoutDocument(input: LayoutDocumentInput): DocumentRenderIR {
         pattern: pp.pattern,
       };
       commands.push(patternCmd);
+    }
+
+    // Build foreground ImageDrawCommands sorted by zIndex (zIndex < 100 drawn under text; >= 100 over text)
+    const imageCommands: ImageDrawCommand[] = activeImages
+      .map((img, idx) => ({
+        type: 'image' as const,
+        id: img.id,
+        src: resolveForegroundImageSrc(img, seed + pageIndex * 31 + idx),
+        rect: img.renderRect,
+        fit: img.fit ?? 'contain',
+        objectPosition: img.objectPosition ?? 'center',
+        ...(img.borderRadius !== undefined ? { borderRadius: img.borderRadius } : {}),
+        opacity: img.opacity ?? 1,
+        zIndex: img.zIndex ?? 0,
+      }))
+      .sort((a, b) => a.zIndex - b.zIndex);
+
+    for (const imgCmd of imageCommands) {
+      if (imgCmd.zIndex < 100) commands.push(imgCmd);
     }
 
     // Page 0 title
@@ -517,7 +831,7 @@ export function layoutDocument(input: LayoutDocumentInput): DocumentRenderIR {
       }
     }
 
-    // Body lines
+    // Body lines (each using its exact per-line slotX and slotWidth around obstacles)
     const bodyAscentPx = template.bodyStyle.fontSize * 0.82;
     const bodyTopLeading = Math.max(
       0,
@@ -528,8 +842,8 @@ export function layoutDocument(input: LayoutDocumentInput): DocumentRenderIR {
       commands.push(
         ...buildAlignedRunsForLine(
           item.line,
-          builtPage.bodyRect.x,
-          builtPage.bodyRect.width,
+          item.slotX,
+          item.slotWidth,
           baselineY,
           horizontalCfg.align,
           'body',
@@ -539,13 +853,19 @@ export function layoutDocument(input: LayoutDocumentInput): DocumentRenderIR {
       );
     }
 
+    // High-zIndex foreground stamps/overlays (zIndex >= 100)
+    for (const imgCmd of imageCommands) {
+      if (imgCmd.zIndex >= 100) commands.push(imgCmd);
+    }
+
     // Footer page number (0 or 1)
     if (template.pageNumber?.enabled) {
       const pn = template.pageNumber;
-      const label = formatPageNumber(pageIndex, totalPages, pn.format);
+      const label = formatPageNumber(pageIndex, totalPages, pn.format, pn.numeral, pn.pattern);
       const pnLines = breaker.breakParagraph(label, preset.logical.width, pn.style, {
         cjkLatinGapEm: 0,
         kinsoku: false,
+        punctuationSqueeze: false,
         firstLineIndentPx: 0,
         customFonts: input.customFonts,
       });

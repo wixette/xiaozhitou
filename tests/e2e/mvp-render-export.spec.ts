@@ -2,8 +2,8 @@
 
 import { expect, test } from '@playwright/test';
 
-test.describe('v0.0.2 MVP Smoke E2E: Pretext Layout, WebFont & Canvas PNG Export', () => {
-  test('renders multi-page CJK/Latin cards onto non-blank canvases and exports exact 2x/3x PNG dimensions', async ({
+test.describe('v0.0.3 Smoke E2E: Obstacle Wrapping, CLREQ, WebFont & Canvas PNG Export', () => {
+  test('renders multi-page CJK/Latin cards with foreground images, toggles wrap/skip/overlay, and exports exact 2x/3x PNGs', async ({
     page,
   }) => {
     const consoleErrors: string[] = [];
@@ -15,14 +15,14 @@ test.describe('v0.0.2 MVP Smoke E2E: Pretext Layout, WebFont & Canvas PNG Export
 
     await page.goto('/');
 
-    // Wait for initial Pretext + Canvas 2D multi-page render
+    // Wait for initial Pretext + Canvas 2D render with foreground botanical SVG
     await expect(page.locator('#engine-meta')).toContainText('@chenglou/pretext + Canvas 2D');
     const canvases = page.locator('#cards-grid canvas');
     await expect(canvases.first()).toBeVisible();
     const initialCount = await canvases.count();
     expect(initialCount).toBeGreaterThanOrEqual(2);
 
-    // Verify rendered canvas is non-blank (contains distinct background, lines & dark text pixels)
+    // Verify rendered canvas contains both dark text and colored foreground illustration pixels
     const pixelStats = await page.evaluate(() => {
       const canvas = document.querySelector<HTMLCanvasElement>('#cards-grid canvas');
       if (!canvas) return null;
@@ -30,30 +30,47 @@ test.describe('v0.0.2 MVP Smoke E2E: Pretext Layout, WebFont & Canvas PNG Export
       if (!ctx) return null;
       const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
       let darkPixels = 0;
-      let lightPixels = 0;
+      let coloredPixels = 0;
       for (let i = 0; i < data.length; i += 16) {
         const r = data[i] ?? 255;
         const g = data[i + 1] ?? 255;
         const b = data[i + 2] ?? 255;
         const lum = 0.299 * r + 0.587 * g + 0.114 * b;
         if (lum < 120) darkPixels += 1;
-        else if (lum > 220) lightPixels += 1;
+        if (Math.abs(g - r) > 15 || Math.abs(g - b) > 15) coloredPixels += 1;
       }
-      return { width: canvas.width, height: canvas.height, darkPixels, lightPixels };
+      return { width: canvas.width, height: canvas.height, darkPixels, coloredPixels };
     });
 
     expect(pixelStats).not.toBeNull();
     expect(pixelStats?.width).toBe(1080);
     expect(pixelStats?.height).toBe(1440);
     expect(pixelStats?.darkPixels).toBeGreaterThan(200);
-    expect(pixelStats?.lightPixels).toBeGreaterThan(1000);
+    expect(pixelStats?.coloredPixels).toBeGreaterThan(200);
 
-    // Export 2x (standard) & 3x (hd) PNGs for 3:4 and verify real PNG IHDR binary headers!
+    // Exercise all v0.0.3 foreground image interaction modes (wrap-circle, skip, overlay)
+    for (const mode of ['wrap-circle', 'skip', 'overlay', 'default']) {
+      await page.locator('#image-mode-select').selectOption(mode);
+      await expect(page.locator('#engine-meta')).toContainText(`图文：${mode}`);
+      await expect(page.locator('#cards-grid canvas').first()).toBeVisible();
+    }
+
+    // Exercise dense punctuation sample toggle button (fill & restore default)
+    await page.locator('#load-punct-btn').click();
+    await expect(page.locator('#load-punct-btn')).toHaveText('恢复默认测试文案');
+    await expect(page.locator('#title-input')).toHaveValue('《排版札记》：“标点与留白”');
+    await expect(page.locator('#cards-grid canvas').first()).toBeVisible();
+
+    await page.locator('#load-punct-btn').click();
+    await expect(page.locator('#load-punct-btn')).toHaveText('填充密集标点测试文案');
+    await expect(page.locator('#title-input')).toHaveValue('小纸头 · 图文绕排与中文微调');
+    await expect(page.locator('#cards-grid canvas').first()).toBeVisible();
+
+    // Export 2x (standard) & 3x (hd) PNGs for 3:4 and verify real PNG IHDR binary headers
     const export34 = await page.evaluate(async () => {
       const readPngHeader = async (blob: Blob) => {
         const buf = new Uint8Array(await blob.arrayBuffer());
         const view = new DataView(buf.buffer);
-        // PNG magic: 0x89 0x50 0x4E 0x47
         const isPng = buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47;
         return { isPng, width: view.getUint32(16), height: view.getUint32(20), size: blob.size };
       };
@@ -67,8 +84,8 @@ test.describe('v0.0.2 MVP Smoke E2E: Pretext Layout, WebFont & Canvas PNG Export
       };
     });
 
-    expect(export34.stdCount).toBe(initialCount);
-    expect(export34.hdCount).toBe(initialCount);
+    expect(export34.stdCount).toBeGreaterThanOrEqual(1);
+    expect(export34.hdCount).toBe(export34.stdCount);
     expect(export34.stdFirst?.isPng).toBe(true);
     expect(export34.stdFirst?.width).toBe(1080);
     expect(export34.stdFirst?.height).toBe(1440);

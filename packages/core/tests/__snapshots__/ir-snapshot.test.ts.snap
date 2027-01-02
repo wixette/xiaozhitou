@@ -1,0 +1,236 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`PageRenderIR deterministic snapshots for wrap, skip, and overlay (v0.0.3) > renders text over overlay foreground image without shrinking text width or clipping pattern 1`] = `
+{
+  "aspectRatio": "3:4",
+  "pageCount": 1,
+  "pages": [
+    {
+      "bodyLines": [
+        {
+          "minX": 42,
+          "text": "《小纸头》在 v0.0.3 中实现了贴边单侧绕图（矩",
+          "y": 149.8,
+        },
+        {
+          "minX": 42,
+          "text": "形、圆形与凸多边形）、跳过所在行以及文字覆盖",
+          "y": 183.8,
+        },
+        {
+          "minX": 42,
+          "text": "图片三种图文混排模式。",
+          "y": 217.8,
+        },
+        {
+          "minX": 42,
+          "text": "当正文遇到左侧或右侧的前景插画时，每一行都会",
+          "y": 285.8,
+        },
+        {
+          "minX": 42,
+          "text": "动态计算可用槽位，在保证中文避头尾禁则与连续",
+          "y": 319.8,
+        },
+        {
+          "minX": 42,
+          "text": "标点挤压（如《宋词》，“月白风清”）的同时，让",
+          "y": 353.8,
+        },
+        {
+          "minX": 42,
+          "text": "英文单词 Pretext 与 Canvas 2D 自然混排，不出现",
+          "y": 387.8,
+        },
+        {
+          "minX": 42,
+          "text": "碎片窄栏。",
+          "y": 421.8,
+        },
+      ],
+      "images": [
+        {
+          "fit": "cover",
+          "id": "notebook-polaroid-right",
+          "rect": {
+            "height": 168,
+            "width": 140,
+            "x": 358,
+            "y": 136,
+          },
+        },
+      ],
+      "pageIndex": 0,
+      "patternClipOuts": [
+        [],
+      ],
+    },
+  ],
+  "templateId": "sample-notebook-ruled",
+}
+`;
+
+exports[`PageRenderIR deterministic snapshots for wrap, skip, and overlay (v0.0.3) > skips image rows cleanly under skip mode while keeping lined-notebook phase alignment 1`] = `
+{
+  "aspectRatio": "3:4",
+  "pageCount": 1,
+  "pages": [
+    {
+      "bodyLines": [
+        {
+          "minX": 42,
+          "text": "《小纸头》在 v0.0.3 中实现了贴边单侧绕图（矩",
+          "y": 353.8,
+        },
+        {
+          "minX": 42,
+          "text": "形、圆形与凸多边形）、跳过所在行以及文字覆盖",
+          "y": 387.8,
+        },
+        {
+          "minX": 42,
+          "text": "图片三种图文混排模式。",
+          "y": 421.8,
+        },
+        {
+          "minX": 42,
+          "text": "当正文遇到左侧或右侧的前景插画时，每一行都会",
+          "y": 489.8,
+        },
+        {
+          "minX": 42,
+          "text": "动态计算可用槽位，在保证中文避头尾禁则与连续",
+          "y": 523.8,
+        },
+        {
+          "minX": 42,
+          "text": "标点挤压（如《宋词》，“月白风清”）的同时，让",
+          "y": 557.8,
+        },
+        {
+          "minX": 42,
+          "text": "英文单词 Pretext 与 Canvas 2D 自然混排，不出现",
+          "y": 591.8,
+        },
+        {
+          "minX": 42,
+          "text": "碎片窄栏。",
+          "y": 625.8,
+        },
+      ],
+      "images": [
+        {
+          "fit": "cover",
+          "id": "notebook-polaroid-right",
+          "rect": {
+            "height": 168,
+            "width": 140,
+            "x": 358,
+            "y": 136,
+          },
+        },
+      ],
+      "pageIndex": 0,
+      "patternClipOuts": [
+        [
+          {
+            "height": 184,
+            "width": 156,
+            "x": 342,
+            "y": 130,
+          },
+        ],
+      ],
+    },
+  ],
+  "templateId": "sample-notebook-ruled",
+}
+`;
+
+exports[`PageRenderIR deterministic snapshots for wrap, skip, and overlay (v0.0.3) > wraps text smoothly to the right of left-anchored editorial botanical image 1`] = `
+{
+  "aspectRatio": "3:4",
+  "pageCount": 1,
+  "pages": [
+    {
+      "bodyLines": [
+        {
+          "minX": 198,
+          "text": "《小纸头》在中实现了",
+          "y": 163.4,
+        },
+        {
+          "minX": 327.9,
+          "text": " v0.0.3 ",
+          "y": 163.8,
+        },
+        {
+          "minX": 198,
+          "text": "贴边单侧绕图（矩形、圆形与凸",
+          "y": 197.4,
+        },
+        {
+          "minX": 198,
+          "text": "多边形）、跳过所在行以及文字",
+          "y": 231.4,
+        },
+        {
+          "minX": 198,
+          "text": "覆盖图片三种图文混排模式。",
+          "y": 265.4,
+        },
+        {
+          "minX": 198,
+          "text": "当正文遇到左侧或右侧的前景插",
+          "y": 333.4,
+        },
+        {
+          "minX": 198,
+          "text": "画时，每一行都会动态计算可用",
+          "y": 367.4,
+        },
+        {
+          "minX": 40,
+          "text": "槽位，在保证中文避头尾禁则与连续标点挤压（如",
+          "y": 401.4,
+        },
+        {
+          "minX": 40,
+          "text": "《宋词》，“月白风清”）的同时，让英文单词",
+          "y": 435.4,
+        },
+        {
+          "minX": 40,
+          "text": "Pretext  Canvas 2D ",
+          "y": 469.8,
+        },
+        {
+          "minX": 127.6,
+          "text": "与自然混排，不出现碎片窄",
+          "y": 469.4,
+        },
+        {
+          "minX": 40,
+          "text": "栏。",
+          "y": 503.4,
+        },
+      ],
+      "images": [
+        {
+          "fit": "cover",
+          "id": "editorial-sticker-left",
+          "rect": {
+            "height": 180,
+            "width": 144,
+            "x": 40,
+            "y": 152,
+          },
+        },
+      ],
+      "pageIndex": 0,
+      "patternClipOuts": [],
+    },
+  ],
+  "templateId": "sample-editorial-wrap",
+}
+`;
