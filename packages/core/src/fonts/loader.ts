@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
+import { ALL_VERTICAL_PUNCT_CHARS } from '../layout/vertical-punct.js';
 import type { AspectRatioId } from '../presets/canvas.js';
 import type { FontMetadata, TemplateSchema, TextRenderStyle } from '../schema/template.js';
 import { formatStyleFontForScript } from './registry.js';
@@ -40,8 +41,10 @@ export function collectTemplateFontRequests(
 ): FontLoadRequest[] {
   const layout = template.layouts[aspectRatio];
   const pagePatternChars = template.pageNumber?.pattern ?? '';
+  const verticalPunctChars =
+    template.bodyLayout.mode === 'vertical' ? ALL_VERTICAL_PUNCT_CHARS : '';
   const uniqueAll = extractUniqueChars(
-    `${titleText}${bodyText}0123456789/IVXLCDM零一二三四五六七八九十百第页共，${pagePatternChars}`,
+    `${titleText}${bodyText}0123456789/IVXLCDM零一二三四五六七八九十百第页共，${pagePatternChars}${verticalPunctChars}`,
   );
   const sample = uniqueAll.length > 0 ? uniqueAll : '小纸头Aa';
 

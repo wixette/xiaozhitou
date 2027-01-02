@@ -41,6 +41,7 @@ import type {
   LayoutDocumentInput,
   ParagraphLineCursor,
 } from './types.js';
+import { buildVerticalTextCommands, layoutVerticalPages } from './vertical-layouter.js';
 
 interface PageBodyItem {
   readonly line: LaidOutLine;
@@ -895,6 +896,57 @@ export function layoutDocument(input: LayoutDocumentInput): DocumentRenderIR {
       emitPageChrome(commands, pageIndex, totalPages, () => {
         commands.push(...buildGridTextCommands(gridPage, template.bodyStyle, input.customFonts));
       });
+
+      return {
+        pageIndex,
+        totalPages,
+        aspectRatio: ratio,
+        logicalWidth: preset.logical.width,
+        logicalHeight: preset.logical.height,
+        commands,
+      };
+    });
+
+    return {
+      templateId: template.id,
+      aspectRatio: ratio,
+      pages,
+    };
+  }
+
+  // Mode 3 (v0.0.5): Traditional/Chinese Vertical Poetry & Prose Layouter (vertical-rl)
+  if (template.bodyLayout.mode === 'vertical') {
+    const verticalCfg = template.bodyLayout;
+    const verticalMeasurer: FontMeasurer =
+      input.measurer ??
+      (typeof document !== 'undefined' || typeof OffscreenCanvas !== 'undefined'
+        ? new CanvasFontMeasurer()
+        : new MockFontMeasurer());
+
+    const verticalPages = layoutVerticalPages(rawParagraphs, {
+      aspectLayout,
+      verticalCfg,
+      bodyStyle: template.bodyStyle,
+      strategy,
+      measurer: verticalMeasurer,
+      customFonts: input.customFonts,
+    });
+    const totalPages = verticalPages.length;
+
+    const pages: PageRenderIR[] = verticalPages.map((verticalPage, pageIndex) => {
+      const commands: RenderCommand[] = [{ type: 'background', spec: template.background }];
+
+      emitPageChrome(
+        commands,
+        pageIndex,
+        totalPages,
+        () => {
+          commands.push(
+            ...buildVerticalTextCommands(verticalPage, template.bodyStyle, input.customFonts),
+          );
+        },
+        verticalPage.geometry.bodyRect,
+      );
 
       return {
         pageIndex,

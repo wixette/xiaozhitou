@@ -424,7 +424,7 @@ export const SAMPLE_VERTICAL_POETRY: TemplateSchema = {
   },
   paperPattern: {
     region: 'body',
-    avoidForegroundImages: false,
+    avoidForegroundImages: true,
     pattern: {
       type: 'ruled-vertical',
       spacing: 52,

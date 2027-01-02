@@ -68,6 +68,24 @@ export type {
   LayoutDocumentInput,
   ParagraphLineCursor,
 } from './layout/types.js';
+export {
+  buildVerticalTextCommands,
+  getVerticalColumnMetrics,
+  isTateChuYokoCandidate,
+  layoutVerticalPages,
+  resolveVerticalPageGeometry,
+  type VerticalBuiltPage,
+  type VerticalLayoutOptions,
+  type VerticalPageGeometry,
+  type VerticalPlacedItem,
+} from './layout/vertical-layouter.js';
+export {
+  ALL_VERTICAL_PUNCT_CHARS,
+  type ResolvedVerticalPunctuation,
+  resolveVerticalPunctuation,
+  VERTICAL_PUNCTUATION_TABLE,
+  type VerticalPunctEntry,
+} from './layout/vertical-punct.js';
 export { CanvasFontMeasurer, type CanvasMeasureContextLike } from './measurer/canvas.js';
 export { MockFontMeasurer, type MockFontMeasurerOptions } from './measurer/mock.js';
 export type { FontMeasurer, FontSpec, TextMeasurement } from './measurer/types.js';
